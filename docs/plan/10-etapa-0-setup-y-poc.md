@@ -21,7 +21,7 @@
 
 **Criterios de aceptación**
 - [x] `git status` limpio tras el commit; `git check-ignore env/dev.json` confirma que está ignorado.
-- [ ] `flutter run` levanta la app en Android con el nuevo applicationId.
+- [x] `flutter run` levanta la app en Android con el nuevo applicationId.
 
 > ⚠️ El applicationId y el SHA-1 del keystore se registran en Google Cloud (F0.6). Si se cambia el applicationId después, hay que rehacer los client IDs de OAuth. Hay que fijarlo **aquí**.
 

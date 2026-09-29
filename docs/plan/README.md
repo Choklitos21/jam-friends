@@ -42,7 +42,7 @@ Formato de cada feature: **Objetivo**, **RF** (requisitos funcionales del spec),
 ### Etapa 0 — Setup y PoC
 | ID | Feature | Estado |
 |---|---|---|
-| F0.1 | Higiene del repo (git, .gitignore, env, IDs de app) | 🟨 |
+| F0.1 | Higiene del repo (git, .gitignore, env, IDs de app) | ✅ |
 | F0.2 | Estructura base (carpetas, Riverpod, go_router, theme) | ⬜ |
 | F0.3 | PoC del player en Android | ⬜ |
 | F0.4 | Pruebas del PoC en dispositivo real con Premium | ⬜ |
