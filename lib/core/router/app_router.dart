@@ -1,0 +1,95 @@
+import 'package:go_router/go_router.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../widgets/placeholder_screen.dart';
+
+part 'app_router.g.dart';
+
+abstract final class Routes {
+  static const login = '/login';
+  static const home = '/';
+  static const create = '/create';
+  static const join = '/join';
+
+  static String jam(String id) => '/jam/$id';
+  static String invite(String id) => '/jam/$id/invite';
+  static String search(String id) => '/jam/$id/search';
+  static String history(String id) => '/jam/$id/history';
+  static String inviteLink(String code) => '/j/$code';
+}
+
+@riverpod
+GoRouter appRouter(Ref ref) {
+  return GoRouter(
+    initialLocation: Routes.home,
+    routes: [
+      GoRoute(
+        path: Routes.login,
+        builder: (context, state) => PlaceholderScreen(
+          title: 'Login',
+          links: {'Inicio': () => context.go(Routes.home)},
+        ),
+      ),
+      GoRoute(
+        path: Routes.home,
+        builder: (context, state) => PlaceholderScreen(
+          title: 'Music Jam',
+          links: {
+            'Login': () => context.go(Routes.login),
+            'Crear JAM': () => context.push(Routes.create),
+            'Unirse': () => context.push(Routes.join),
+            'JAM demo': () => context.push(Routes.jam('demo')),
+            'Link /j/ABC123': () => context.push(Routes.inviteLink('ABC123')),
+          },
+        ),
+      ),
+      GoRoute(
+        path: Routes.create,
+        builder: (context, state) =>
+            const PlaceholderScreen(title: 'Crear JAM'),
+      ),
+      GoRoute(
+        path: Routes.join,
+        builder: (context, state) =>
+            const PlaceholderScreen(title: 'Unirse a JAM'),
+      ),
+      GoRoute(
+        path: '/j/:code',
+        builder: (context, state) => PlaceholderScreen(
+          title: 'Invitación ${state.pathParameters['code']}',
+        ),
+      ),
+      GoRoute(
+        path: '/jam/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return PlaceholderScreen(
+            title: 'JAM $id',
+            links: {
+              'Invitar': () => context.push(Routes.invite(id)),
+              'Buscar': () => context.push(Routes.search(id)),
+              'Historial': () => context.push(Routes.history(id)),
+            },
+          );
+        },
+        routes: [
+          GoRoute(
+            path: 'invite',
+            builder: (context, state) =>
+                const PlaceholderScreen(title: 'Invitar'),
+          ),
+          GoRoute(
+            path: 'search',
+            builder: (context, state) =>
+                const PlaceholderScreen(title: 'Buscar canción'),
+          ),
+          GoRoute(
+            path: 'history',
+            builder: (context, state) =>
+                const PlaceholderScreen(title: 'Historial'),
+          ),
+        ],
+      ),
+    ],
+  );
+}

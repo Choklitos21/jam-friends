@@ -135,7 +135,9 @@ Se agregan con `flutter pub add` en F0.2 y siguientes, fijando la versión que q
 | `share_plus` | Share sheet (WhatsApp) | F1.5 |
 | `mobile_scanner` | Escanear QR | F1.6 |
 | `freezed_annotation`, `json_annotation` | Modelos | F1.3 |
-| dev: `build_runner`, `riverpod_generator`, `freezed`, `json_serializable`, `mocktail`, `custom_lint`, `riverpod_lint` | Codegen y tests | F0.2 / F1.3 |
+| dev: `build_runner`, `riverpod_generator`, `freezed`, `json_serializable`, `mocktail` | Codegen y tests | F0.2 / F1.3 |
+
+`riverpod_lint` queda pospuesto: hoy es incompatible con Riverpod 3.4 por la versión de `analyzer`.
 
 `flutter_secure_storage` solo se agrega si aparece algo que guardar además de la sesión, que ya persiste `supabase_flutter`.
 
@@ -152,6 +154,6 @@ Se agregan con `flutter pub add` en F0.2 y siguientes, fijando la versión que q
 
 ## Calidad
 
-- `flutter analyze` sin warnings; lints de `flutter_lints` + `riverpod_lint`.
+- `flutter analyze` sin warnings; lints de `flutter_lints` (`riverpod_lint` cuando sea compatible).
 - Tests unitarios de la lógica pura (sync, clock, orden de cola) con cobertura razonable. Widget tests de las pantallas clave. pgTAP para RPC, RLS y cron.
 - Codegen: `dart run build_runner build --delete-conflicting-outputs`.

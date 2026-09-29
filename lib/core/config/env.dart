@@ -1,0 +1,38 @@
+/// Compile-time configuration injected with
+/// `flutter run --dart-define-from-file=env/dev.json`.
+///
+/// See `env/example.json` for the expected keys.
+abstract final class Env {
+  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+  );
+  static const inviteBaseUrl = String.fromEnvironment('INVITE_BASE_URL');
+
+  static const _all = {
+    'SUPABASE_URL': supabaseUrl,
+    'SUPABASE_ANON_KEY': supabaseAnonKey,
+    'GOOGLE_WEB_CLIENT_ID': googleWebClientId,
+    'INVITE_BASE_URL': inviteBaseUrl,
+  };
+
+  /// Keys that were not provided at build time.
+  static List<String> get missingKeys => [
+    for (final entry in _all.entries)
+      if (entry.value.isEmpty) entry.key,
+  ];
+
+  /// Throws a [StateError] listing every missing key, so a misconfigured
+  /// build fails at startup instead of deep inside a feature.
+  static void ensureConfigured() {
+    final missing = missingKeys;
+    if (missing.isNotEmpty) {
+      throw StateError(
+        'Missing configuration: ${missing.join(', ')}. '
+        'Run with --dart-define-from-file=env/dev.json '
+        '(copy env/example.json to create it).',
+      );
+    }
+  }
+}
