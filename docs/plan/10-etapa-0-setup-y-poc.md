@@ -34,7 +34,7 @@
 
 **Tareas**
 - [x] `flutter pub add flutter_riverpod riverpod_annotation go_router` y `flutter pub add -d build_runner riverpod_generator mocktail`.
-- [x] ⛔ Habilitar `riverpod_lint`: **pospuesto**. A 2026-09-28 no es compatible con `flutter_riverpod ^3.4` + `riverpod_annotation ^4` (conflicto de versión de `analyzer`). Reintentar cuando salga una versión compatible.
+- [ ] ⛔ Habilitar `riverpod_lint`: **pospuesto**. A 2026-09-28 no es compatible con `flutter_riverpod ^3.4` + `riverpod_annotation ^4` (conflicto de versión de `analyzer`). Reintentar cuando salga una versión compatible.
 - [x] Crear `lib/core/{config,router,theme,utils,widgets}` y `lib/features/`.
 - [x] `lib/core/config/env.dart`: lee con `String.fromEnvironment` y falla temprano si falta una clave.
 - [x] `lib/app.dart` con `MaterialApp.router`; `lib/main.dart` con `ProviderScope`.
