@@ -1,0 +1,165 @@
+# Etapa 1 · Cuenta y JAM básica
+
+[← Índice](README.md)
+
+**Meta:** un usuario inicia sesión con Google, crea una JAM y otros entran por código, QR o link, eligiendo antes su modo de escucha.
+
+---
+
+## F1.1 · Login con Google + Supabase
+
+**Objetivo:** autenticación obligatoria (RF-01).
+**RF:** RF-01 · **Depende de:** F0.5, F0.6
+
+**Tareas**
+- [ ] `flutter pub add google_sign_in`.
+- [ ] `features/auth/data/auth_repository.dart`: `signInWithGoogle()` usa `GoogleSignIn` (con `serverClientId = GOOGLE_WEB_CLIENT_ID`) → `idToken`/`accessToken` → `supabase.auth.signInWithIdToken(...)`. Además `signOut()` (Google + Supabase) y el stream `authStateChanges`.
+- [ ] Provider `authStateProvider` (stream de `Session?`).
+- [ ] `LoginScreen`: botón "Continuar con Google" (según las guías de branding de Google), estados de carga y error, y aviso "Requiere YouTube Music Premium" (spec §12.9, solo informativo).
+- [ ] Guard en go_router: sin sesión → `/login`; con sesión y en `/login` → `/`. Se preserva la ruta pendiente (ej. `/j/ABC123`) para volver a ella después del login.
+- [ ] Logout desde el Inicio.
+- [ ] Tests: repositorio con mocks; redirect del router con y sin sesión.
+
+**Criterios de aceptación**
+- [ ] Login real en un Android físico; al cerrar y abrir la app, la sesión persiste.
+- [ ] Sin sesión no se accede a ninguna pantalla de JAM.
+- [ ] El usuario aparece en Supabase → Auth → Users.
+
+---
+
+## F1.2 · Perfil (nombre + foto)
+
+**RF:** RF-02 · **Depende de:** F1.1
+
+**Tareas**
+- [ ] Migración `profiles` + trigger `handle_new_user` (insert/update desde `auth.users`) + RLS (ver [01](01-modelo-datos-supabase.md#profiles)).
+- [ ] `features/auth/domain/profile.dart` (freezed). Agregar `freezed`, `freezed_annotation`, `json_serializable` y `json_annotation`.
+- [ ] `currentProfileProvider`.
+- [ ] Widget `UserAvatar` (foto con fallback a las iniciales) reutilizable en participantes y en la cola.
+- [ ] Mostrar el nombre y la foto en el Inicio.
+
+**Criterios de aceptación**
+- [ ] Tras el primer login existe la fila en `profiles` con nombre y foto de Google.
+- [ ] Test pgTAP del trigger.
+
+---
+
+## F1.3 · Migración: JAM y miembros + RPCs
+
+**RF:** RF-03, RF-17 (base), RF-18, RF-20 · **Depende de:** F1.2
+
+**Tareas**
+- [ ] Migración con `jams`, `jam_members` y `playback_state` (fila vacía por JAM; el resto de las columnas se usa en la Etapa 3), índices únicos parciales y RLS con `is_active_member()`.
+- [ ] RPCs: `create_jam`, `get_jam_by_code`, `join_jam`, `leave_jam` (con transferencia de host básica y cierre si queda vacía) y la función interna `_remove_member`.
+- [ ] Generador de código: 6 caracteres del alfabeto sin ambiguos, con reintento ante colisión.
+- [ ] Publicación Realtime de `jams` y `jam_members`.
+- [ ] Modelos freezed: `Jam`, `JamMember`, `ListenMode { remote, primary }`.
+- [ ] `features/jam/data/jam_repository.dart` con los métodos RPC tipados y el mapeo de errores a excepciones de dominio.
+- [ ] Tests pgTAP: RLS, crear, unirse, salir, transferir host y cerrar.
+
+**Criterios de aceptación**
+- [ ] `supabase test db` en verde.
+- [ ] Un usuario no puede leer JAMs ajenas ni escribir tablas directamente (probado).
+
+---
+
+## F1.4 · Pantallas Inicio y Crear JAM
+
+**RF:** RF-03 · **Depende de:** F1.3
+
+**Tareas**
+- [ ] `HomeScreen`: saludo con el avatar, botones **Crear JAM** y **Unirse a JAM**, y logout.
+- [ ] `CreateJamScreen`: campo de nombre (1–60 caracteres, validación) y botón Crear, que llama `create_jam` y navega a `/jam/:id/invite`.
+- [ ] Si el usuario ya tiene una membresía activa en otra JAM: ofrecer "Volver a tu JAM" o salir de ella antes de crear otra. Regla del MVP: **una JAM activa por usuario a la vez**.
+
+**Criterios de aceptación**
+- [ ] Crear una JAM deja al usuario en la pantalla Invitar con el código visible.
+- [ ] Widget test del formulario (validación).
+
+---
+
+## F1.5 · Pantalla Invitar (código, QR, link, compartir)
+
+**RF:** RF-04 · **Depende de:** F1.4
+
+**Tareas**
+- [ ] `flutter pub add qr_flutter share_plus`.
+- [ ] Link de invitación: `${INVITE_BASE_URL}/j/<CODE>`.
+- [ ] `InviteScreen` (y hoja reutilizable desde la pantalla JAM): código grande con botón copiar, QR del **link** (no solo del código), botón "Compartir" (`Share.share` con un texto tipo "Únete a mi JAM «nombre»: <link> · Código: XXXXXX"; WhatsApp aparece como destino del sistema) y botón "Ir a la JAM".
+- [ ] Accesible desde la pantalla JAM en cualquier momento.
+
+**Criterios de aceptación**
+- [ ] El QR escaneado con la cámara del sistema muestra el link correcto.
+- [ ] Compartir abre el share sheet de Android con el texto completo.
+
+---
+
+## F1.6 · Unirse por código y por QR
+
+**RF:** RF-05 · **Depende de:** F1.3
+
+**Tareas**
+- [ ] `flutter pub add mobile_scanner`; permiso de cámara (`AndroidManifest`: `CAMERA`). En iOS, `NSCameraUsageDescription` → FI.3.
+- [ ] `JoinScreen`: input de código (6 caracteres, mayúsculas automáticas, se pega desde el portapapeles) y botón "Escanear QR".
+- [ ] `QrScanScreen`: acepta QR con el link `…/j/<CODE>` o con el código solo; extrae el código.
+- [ ] Con el código: `get_jam_by_code` y luego vista previa (nombre de la JAM, host, número de participantes) → F1.7.
+- [ ] Errores: código inexistente, JAM cerrada, permiso de cámara denegado (con explicación y acceso a Ajustes).
+
+**Criterios de aceptación**
+- [ ] Un segundo dispositivo entra a la JAM con el código y también con el QR.
+- [ ] Tests unitarios del parser de código y link.
+
+---
+
+## F1.7 · Selección de modo de escucha + aviso Premium
+
+**RF:** RF-06 · **Depende de:** F1.6
+
+**Tareas**
+- [ ] `ListenModeSheet` (paso obligatorio antes de `join_jam`) con dos opciones claras:
+  - **Escuchar desde este dispositivo** (remoto).
+  - **Escuchar desde el reproductor principal** (el audio sale de otro teléfono).
+- [ ] Recordatorio "Esta app requiere YouTube Music Premium" (no se verifica, spec §12.9 y §16).
+- [ ] Llamar `join_jam(code, mode)` → navegar a `/jam/:id`.
+- [ ] El creador también elige su modo al crear la JAM (por defecto: "este dispositivo", que además es el principal).
+
+**Criterios de aceptación**
+- [ ] No existe ningún camino para unirse sin elegir un modo.
+- [ ] El `listen_mode` queda guardado en `jam_members`.
+
+---
+
+## F1.8 · Android App Links (subdominio gratis)
+
+**RF:** RF-04, RF-05 · **Depende de:** F1.6
+
+**Tareas**
+- [ ] Crear el sitio estático `web-links/` y desplegarlo gratis en **Cloudflare Pages** (`<proyecto>.pages.dev`) conectado al repo o con `wrangler pages deploy`.
+- [ ] `web-links/.well-known/assetlinks.json` con el package name y los SHA-256 (debug y, en F4.8, release).
+- [ ] `web-links/_headers`: `Content-Type: application/json` para `/.well-known/*`.
+- [ ] `web-links/j/index.html` (o una regla `_redirects` `/j/* → /j/index.html 200`): página de respaldo que muestra el código leído de la URL, un botón "Abrir en la app" (intenta `ytjam://j/<code>`) e instrucciones para instalar el APK. Sin recolectar datos.
+- [ ] `AndroidManifest.xml`: `intent-filter` con `android:autoVerify="true"`, host `<proyecto>.pages.dev` y `pathPrefix="/j/"`. Además un intent-filter con el custom scheme `ytjam://j/…`, que sirve como fallback y se reutiliza en iOS.
+- [ ] go_router: la ruta `/j/:code` resuelve lo mismo que el flujo de F1.6 (vista previa → modo → unirse). Si no hay sesión, primero login y después vuelve.
+- [ ] Probar con `adb shell am start -a android.intent.action.VIEW -d "https://<proyecto>.pages.dev/j/ABC123"` y verificar con `adb shell pm get-app-links <package>`.
+
+**Criterios de aceptación**
+- [ ] Tocar el link en WhatsApp abre la app directo en la vista previa de la JAM (app instalada).
+- [ ] Sin la app instalada, el link abre la página de respaldo.
+- [ ] Costo: $0 (subdominio `pages.dev`).
+
+---
+
+## F1.9 · Pantalla JAM (esqueleto) + participantes en tiempo real
+
+**RF:** RF-18 (UI de salir) · **Depende de:** F1.7
+
+**Tareas**
+- [ ] `JamSession` (Notifier de Riverpod, uno por JAM activa): carga inicial (`jams`, `jam_members` + `profiles`), abre el canal `jam:<id>`, se suscribe a `postgres_changes` de `jams` y `jam_members`, trackea Presence y envía `heartbeat` cada 30 s. Cierra todo en `dispose`.
+- [ ] `JamScreen`, layout base: header (nombre de la JAM, botón invitar, menú con salir), zona del player o ahora sonando (placeholder), cola (placeholder) y pestaña o hoja de **Participantes** (avatar, nombre, badge de host, badge de principal, modo de escucha y punto verde de online por Presence).
+- [ ] Salir: confirmación → `leave_jam` → Inicio.
+- [ ] Al abrir la app con una membresía activa, ofrecer volver a esa JAM.
+- [ ] Manejo del ciclo de vida: pausar el heartbeat en background según la decisión de F0.4; reanudar y refetch al volver.
+
+**Criterios de aceptación**
+- [ ] Con 2 dispositivos: A ve aparecer y desaparecer a B en menos de 2 s al entrar o salir.
+- [ ] Si B mata la app, en aproximadamente 90–150 s desaparece de la lista (cron; su job se programa en F4.4 y aquí se puede probar llamando la función a mano).

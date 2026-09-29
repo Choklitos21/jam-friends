@@ -1,0 +1,84 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Secrets and local environment (never commit)
+env/*.json
+!env/example.json
+.env
+.env.*
+*.env
+password*.md
+*secret*.md
+*secret*.txt
+*secret*.json
+*.jks
+*.keystore
+*.p12
+*.pem
+android/key.properties
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+# AI assistant / agent tooling (local only, never commit)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.agents/
+.cursor/
+.cursorrules
+.windsurfrules
+.github/copilot-instructions.md
+AGENTS.md
+AGENT.md
+agent.md
+GEMINI.md
+.aider*
+skills/
+skills-lock.json
+
+# Internal product documents (local only)
+YouTube_Music_JAM_Especificacion_Tecnica_MVP_v2.docx
