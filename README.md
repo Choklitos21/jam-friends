@@ -23,6 +23,25 @@ flutter pub get
 flutter run --dart-define-from-file=env/dev.json
 ```
 
+## Local backend (Supabase)
+
+Requires Docker and the Supabase CLI.
+
+```bash
+supabase start                     # start the local stack (API on :54321, Studio on :54323)
+supabase db reset                  # recreate the local DB from supabase/migrations + seed.sql
+supabase migration new <name>      # create a new migration
+supabase db push                   # apply migrations to the linked cloud project
+supabase functions serve           # run Edge Functions locally
+supabase stop                      # stop the local stack
+```
+
+To use the local backend from a physical Android device, forward the port first:
+
+```bash
+adb reverse tcp:54321 tcp:54321
+```
+
 ## Useful commands
 
 ```bash

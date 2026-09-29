@@ -5,7 +5,7 @@ void main() {
   test('reports every key missing when no dart-defines are given', () {
     expect(Env.missingKeys, [
       'SUPABASE_URL',
-      'SUPABASE_ANON_KEY',
+      'SUPABASE_PUBLISHABLE_KEY',
       'GOOGLE_WEB_CLIENT_ID',
       'INVITE_BASE_URL',
     ]);

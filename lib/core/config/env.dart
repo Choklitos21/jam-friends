@@ -4,7 +4,9 @@
 /// See `env/example.json` for the expected keys.
 abstract final class Env {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
   static const googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
   );
@@ -12,7 +14,7 @@ abstract final class Env {
 
   static const _all = {
     'SUPABASE_URL': supabaseUrl,
-    'SUPABASE_ANON_KEY': supabaseAnonKey,
+    'SUPABASE_PUBLISHABLE_KEY': supabasePublishableKey,
     'GOOGLE_WEB_CLIENT_ID': googleWebClientId,
     'INVITE_BASE_URL': inviteBaseUrl,
   };

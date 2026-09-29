@@ -6,12 +6,15 @@ class PlaceholderScreen extends StatelessWidget {
     super.key,
     required this.title,
     this.links = const {},
+    this.footer,
   });
 
   final String title;
 
   /// Button label -> action, rendered as navigation buttons.
   final Map<String, VoidCallback> links;
+
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -24,13 +27,15 @@ class PlaceholderScreen extends StatelessWidget {
           alignment: WrapAlignment.center,
           children: [
             for (final link in links.entries)
-              FilledButton.tonal(
-                onPressed: link.value,
-                child: Text(link.key),
-              ),
+              FilledButton.tonal(onPressed: link.value, child: Text(link.key)),
           ],
         ),
       ),
+      bottomNavigationBar: footer == null
+          ? null
+          : SafeArea(
+              child: Padding(padding: const EdgeInsets.all(16), child: footer),
+            ),
     );
   }
 }

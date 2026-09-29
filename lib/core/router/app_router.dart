@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../supabase/backend_health.dart';
 import '../widgets/placeholder_screen.dart';
 
 part 'app_router.g.dart';
@@ -41,6 +43,7 @@ GoRouter appRouter(Ref ref) {
             'JAM demo': () => context.push(Routes.jam('demo')),
             'Link /j/ABC123': () => context.push(Routes.inviteLink('ABC123')),
           },
+          footer: kDebugMode ? const BackendHealthIndicator() : null,
         ),
       ),
       GoRoute(

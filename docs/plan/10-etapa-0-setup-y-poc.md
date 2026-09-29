@@ -14,7 +14,7 @@
 **Tareas**
 - [x] `git init` y primer commit del scaffold.
 - [x] `.gitignore`: agregar `env/*.json` salvo `!env/example.json`, `android/key.properties`, `*.jks`, `*.keystore`, `supabase/.temp/`, `supabase/.branches/`, `.env*`.
-- [x] Crear `env/example.json` con las claves `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_WEB_CLIENT_ID` e `INVITE_BASE_URL`, con valores ficticios.
+- [x] Crear `env/example.json` con las claves `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_WEB_CLIENT_ID` e `INVITE_BASE_URL`, con valores ficticios.
 - [x] Definir el ID definitivo de la app (ej. `com.<tuorg>.ytjam`) y reemplazar `com.example.yt_jam` en `android/app/build.gradle.kts` (`namespace` y `applicationId`), en la carpeta de `MainActivity.kt` y en `PRODUCT_BUNDLE_IDENTIFIER` de iOS (`com.example.ytJam`).
 - [x] Nombre visible de la app: `android:label` en `AndroidManifest.xml` y `CFBundleDisplayName` en `ios/Runner/Info.plist`.
 - [x] Actualizar el `README.md` del proyecto: apuntar a `docs/plan/README.md` y describir el nuevo estado.
@@ -98,17 +98,17 @@
 **Depende de:** F0.1
 
 **Tareas**
-- [ ] Instalar Docker y Supabase CLI; `supabase init` en la raíz (crea `supabase/`).
-- [ ] `supabase start` en local; guardar la URL y la anon key locales en `env/dev.json`.
+- [x] Instalar Docker y Supabase CLI; `supabase init` en la raíz (crea `supabase/`).
+- [x] `supabase start` en local; guardar la URL y la publishable key locales en `env/dev.json`. En un dispositivo físico: `adb reverse tcp:54321 tcp:54321` (en debug se permite HTTP sin cifrar).
 - [ ] Crear el proyecto cloud en el **Free plan** (región cercana, ej. `sa-east-1`) y hacer `supabase link`.
 - [ ] Crear `env/cloud-dev.json` (ignorado) con la URL y la anon key del proyecto cloud.
-- [ ] `flutter pub add supabase_flutter`; `Supabase.initialize` en `main.dart` con `Env`; provider `supabaseClientProvider`.
-- [ ] Migración vacía inicial (`supabase migration new init`) para validar el flujo `supabase db push`.
-- [ ] Documentar en el README del proyecto: `supabase start`, `supabase db reset`, `supabase db push`, `supabase functions serve`.
+- [x] `flutter pub add supabase_flutter`; `Supabase.initialize` en `main.dart` con `Env`; provider `supabaseClientProvider`.
+- [x] Migración inicial (`supabase migration new init`) con la RPC `server_now` (chequeo de conexión) para validar el flujo `supabase db push`.
+- [x] Documentar en el README del proyecto: `supabase start`, `supabase db reset`, `supabase db push`, `supabase functions serve`.
 
 **Criterios de aceptación**
 - [ ] La app se conecta al Supabase local y al cloud sin errores (log de la sesión anónima o de un `select 1` por RPC de prueba).
-- [ ] `supabase db reset` recrea la base desde las migraciones.
+- [x] `supabase db reset` recrea la base desde las migraciones.
 
 > Nota: los proyectos Free se pausan tras 7 días sin actividad. Si se pausan, se reactivan desde el dashboard.
 

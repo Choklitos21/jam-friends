@@ -144,7 +144,7 @@ Se agregan con `flutter pub add` en F0.2 y siguientes, fijando la versión que q
 ## Entornos y secretos
 
 - La app lee su configuración con `flutter run --dart-define-from-file=env/dev.json`:
-  - `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishable: la protege RLS, no es un secreto de backend)
+  - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (publishable: la protege RLS, no es un secreto de backend)
   - `GOOGLE_WEB_CLIENT_ID` (serverClientId para `google_sign_in`)
   - `INVITE_BASE_URL` (ej. `https://yt-jam.pages.dev`)
 - `env/*.json`, salvo `env/example.json`, va en `.gitignore`.
