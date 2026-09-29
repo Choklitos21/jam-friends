@@ -100,14 +100,14 @@
 **Tareas**
 - [x] Instalar Docker y Supabase CLI; `supabase init` en la raíz (crea `supabase/`).
 - [x] `supabase start` en local; guardar la URL y la publishable key locales en `env/dev.json`. En un dispositivo físico: `adb reverse tcp:54321 tcp:54321` (en debug se permite HTTP sin cifrar).
-- [ ] Crear el proyecto cloud en el **Free plan** (región cercana, ej. `sa-east-1`) y hacer `supabase link`.
-- [ ] Crear `env/cloud-dev.json` (ignorado) con la URL y la anon key del proyecto cloud.
+- [x] Crear el proyecto cloud en el **Free plan** (región cercana, ej. `sa-east-1`) y hacer `supabase link`.
+- [x] Crear `env/cloud-dev.json` (ignorado) con la URL y la publishable key del proyecto cloud.
 - [x] `flutter pub add supabase_flutter`; `Supabase.initialize` en `main.dart` con `Env`; provider `supabaseClientProvider`.
 - [x] Migración inicial (`supabase migration new init`) con la RPC `server_now` (chequeo de conexión) para validar el flujo `supabase db push`.
 - [x] Documentar en el README del proyecto: `supabase start`, `supabase db reset`, `supabase db push`, `supabase functions serve`.
 
 **Criterios de aceptación**
-- [ ] La app se conecta al Supabase local y al cloud sin errores (log de la sesión anónima o de un `select 1` por RPC de prueba).
+- [x] La app se conecta al Supabase local y al cloud sin errores (log de la sesión anónima o de un `select 1` por RPC de prueba).
 - [x] `supabase db reset` recrea la base desde las migraciones.
 
 > Nota: los proyectos Free se pausan tras 7 días sin actividad. Si se pausan, se reactivan desde el dashboard.
