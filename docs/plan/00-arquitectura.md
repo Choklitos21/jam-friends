@@ -10,7 +10,7 @@
 │  - Riverpod               │        WSS (Realtime)          │  - Auth (Google id_token)   │
 │  - go_router              │ ◀────────────────────────────▶ │  - Postgres + RLS + RPC     │
 │  - supabase_flutter       │                                │  - Realtime (changes/presence)│
-│  - youtube_player_iframe  │        Functions (HTTPS)        │  - pg_cron (limpieza/host)  │
+│  - youtube_player         │        Functions (HTTPS)        │  - pg_cron (limpieza/host)  │
 │    (WebView)              │ ─────────────────────────────▶ │  - Edge Fn youtube-search ──┼──▶ YouTube Data API v3
 └──────────┬───────────────┘                                 └─────────────────────────────┘
            │ videoId
@@ -128,7 +128,7 @@ Se agregan con `flutter pub add` en F0.2 y siguientes, fijando la versión que q
 |---|---|---|
 | `flutter_riverpod`, `riverpod_annotation` | Estado | F0.2 |
 | `go_router` | Navegación y deep links | F0.2 |
-| `youtube_player_iframe` | Player embebido | F0.3 |
+| `youtube_player` | Player embebido | F0.3 |
 | `supabase_flutter` | Backend completo | F0.5 |
 | `google_sign_in` | Login nativo | F1.1 |
 | `qr_flutter` | Generar QR | F1.5 |

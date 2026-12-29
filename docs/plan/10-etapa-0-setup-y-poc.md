@@ -50,23 +50,43 @@
 
 ## F0.3 · PoC del player en Android
 
-**Objetivo:** demostrar que `youtube_player_iframe` puede hacer todo lo que la JAM necesita.
+**Objetivo:** validar en Android las operaciones del player embebido que necesita la JAM.
 **Depende de:** F0.2
 
+Se adoptó `youtube_player` 4.0.3, el sucesor del mismo autor de `youtube_player_iframe`, que quedó sin mantenimiento. El proyecto usa Dart `^3.14.0`, AGP `9.3.1` y Gradle `9.5.0`. [Documentación del paquete](https://pub.dev/packages/youtube_player/versions/4.0.3)
+
 **Tareas**
-- [ ] `flutter pub add youtube_player_iframe`.
-- [ ] Pantalla oculta `/dev/player` (solo en debug) con `YoutubePlayer` + una lista fija de 3 o 4 videoIds de música.
-- [ ] Parámetros: `showControls: true`, `showFullscreenButton: true`, `origin` configurado (ej. `https://www.youtube-nocookie.com` o el dominio de F1.8) según la documentación del paquete.
-- [ ] Botones propios **fuera** del área del player: load, play, pause, seek ±10 s, seek a una posición, siguiente.
-- [ ] Escuchar `playerState` (unstarted, ended, playing, paused, buffering, cued) y `currentTime`, y mostrarlos en pantalla.
-- [ ] Al llegar a `ended`, cargar automáticamente el siguiente video de la lista.
-- [ ] Cargar un video en una posición inicial (`startSeconds`), que simula el join-in-progress.
-- [ ] Probar un video no embebible y capturar el error 101/150.
-- [ ] El player mide al menos 200×200 dp y nada se superpone (spec §13).
+- [x] Fijar `youtube_player` en `4.0.3` y `youtube_player_platform_interface` en `0.1.3`.
+- [x] Pantalla `/dev/player` solo en debug con `YoutubePlayer` y cuatro videos de licencia abierta de la Blender Foundation.
+- [x] Activar `showControls` y `showFullscreenButton`. En Android, el paquete deriva `origin` del identificador de la app.
+- [x] Botones propios **fuera** del área del player para cargar, reproducir, pausar, saltar ±10 s, ir a una posición y avanzar al siguiente.
+- [x] Mostrar `playerState` (unstarted, ended, playing, paused, buffering, cued), posición y duración.
+- [x] Al llegar a `ended`, cargar automáticamente el siguiente video de la lista. El último termina sin reiniciar la lista.
+- [x] Cargar un video en una posición inicial (`startSeconds`) para simular el join-in-progress.
+- [ ] Probar un video real con la inserción desactivada y capturar el error 101/150.
+- [x] El player mide al menos 200×200 dp y nada se superpone (spec §13).
 
 **Criterios de aceptación**
-- [ ] En el emulador y en un Android físico: load, play, pause, seek, detección de `ended`, auto-siguiente y arranque en una posición funcionan.
-- [ ] El error de embed se detecta y se muestra sin crashear.
+- [ ] Carga, reproducción, pausa, saltos, detección de `ended`, avance automático y arranque en una posición. Emulador superado, Android físico pendiente.
+- [ ] El error de inserción se muestra sin cerrar la pantalla. Se verificó la ruta de error con un ID inexistente. Falta probar un video real con la inserción desactivada.
+
+### Resultados en el emulador
+
+Android 17 (API 37), WebView 145, 2026-12-29.
+
+| Resultado | Prueba |
+|---|---|
+| Superado | Cargar, reproducir, pausar, saltar ±10 s e ir a una posición. |
+| Superado | Siguiente, también con doble pulsación. Un solo avance automático al final natural y fin de lista sin error. |
+| Superado | Inicio en 300,5 s y recarga del mismo video. |
+| Superado | El ID inexistente `AAAAAAAAAAA` mostró un error y permitió continuar. El paquete lo clasificó como `notEmbeddable` (101/150/152). |
+| Superado | Pantalla completa, gesto atrás y giro. El video se pausa al pasar a segundo plano. |
+| Superado | Abrir y cerrar rápidamente 5 veces. Abrir sin red mostró un aviso y se recuperó al reabrir con conexión. |
+| Observación | Al saltar al final, un tick tardío sobrescribía la posición. Detectado en el emulador, corregido y reverificado en el emulador. |
+| Observación | Si `startSeconds` supera la duración, YouTube empieza desde 0. La JAM deberá limitarlo a la duración al unirse a mitad de un video. |
+| Observación | Si se pierde la red durante la carga, el estado queda en «Cargando datos» sin mostrar un error. Se observó durante unos 16 s. |
+| Observación | El logo de YouTube abre su app. |
+| No probado | Caída del render del WebView, bloqueo de autoplay, anuncios y Android físico. |
 
 ---
 

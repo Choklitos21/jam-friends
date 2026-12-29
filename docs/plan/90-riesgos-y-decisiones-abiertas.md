@@ -18,6 +18,7 @@
 | R10 | Videos no embebibles o restringidos por región | Medio | `videoEmbeddable=true` en la búsqueda + salto automático (F4.5) | Abierto |
 | R11 | Consent de Google en modo Testing: máximo 100 usuarios de prueba | Bajo en el MVP | Agregar los testers a mano; pasar a producción (scopes básicos, sin verificación) cuando haga falta | Abierto |
 | R12 | Tiendas con costo (Play USD 25, Apple USD 99/año) | — | Fuera del camino gratuito; F4.9 y FI.7 opcionales | Aceptado |
+| R13 | `youtube_player` es reciente y el PoC depende de `host` y eventos internos que pueden cambiar | Medio | Fijar las versiones validadas y aislar la integración detrás de `PlayerPort` en F3.5 | Abierto |
 
 ## Decisiones abiertas del spec (§16) — decisión aplicada
 
@@ -38,6 +39,7 @@
 | Agregar con la cola terminada **no** reproduce solo | Evita problemas de autoplay y sorpresas |
 | Sin dominio propio (`*.pages.dev`) | Costo cero |
 | Solo reproducción en primer plano (por defecto) | Pendiente de F0.4 |
+| Sustituir `youtube_player_iframe` por `youtube_player` 4.0.3 en F0.3 | El paquete anterior quedó sin mantenimiento y el autor designó a `youtube_player` como su sucesor. [Guía de migración](https://pub.dev/packages/youtube_player/versions/4.0.3) |
 
 ## Resultados del PoC (llenar en F0.4 / FI.4)
 

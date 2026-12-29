@@ -22,7 +22,8 @@ El plan asume **A** ahora, **B** si aparece un Mac y **C** solo si se decide pag
 
 - [ ] Conectar el repo a Codemagic (plan gratuito personal).
 - [ ] `codemagic.yaml`: `flutter analyze`, `flutter test` y `flutter build ios --simulator --no-codesign` con `--dart-define-from-file` desde variables de entorno de Codemagic (sin secretos en el repo; la anon key de Supabase y los client IDs son públicos, pero igual van como variables).
-- [ ] Revisar que el `Podfile` tenga `platform :ios` con la mínima que exigen los paquetes (`mobile_scanner`, `google_sign_in`, `youtube_player_iframe`).
+- [ ] Revisar que el `Podfile` tenga `platform :ios` con la mínima que exigen `mobile_scanner` y `google_sign_in`.
+- [ ] Integrar `youtube_player` 4.0.3 con Swift Package Manager, que el paquete exige en iOS. [Documentación del paquete](https://pub.dev/packages/youtube_player/versions/4.0.3)
 
 **Criterios:** [ ] El pipeline compila iOS en verde sin gastar más de ~15 min por build.
 
@@ -51,6 +52,7 @@ El plan asume **A** ahora, **B** si aparece un Mac y **C** solo si se decide pag
 
 - [ ] Repetir todas las pruebas de F0.3 y F0.4 en iOS (primero en simulador; en un dispositivo real con la ruta B o C).
 - [ ] Especialmente: autoplay (iOS es más restrictivo, `allowsInlineMediaPlayback` y reproducción inline), pantalla bloqueada y segundo plano.
+- [ ] Si se prueba una distribución por TestFlight o App Store, verificar la reproducción en un iPhone físico. Hay un reporte de pantalla negra con `youtube_player` 4.0.3 en esos builds. [Issue #1192](https://github.com/sarbagyastha/youtube_player_flutter/issues/1192)
 - [ ] Registrar los resultados en [90](90-riesgos-y-decisiones-abiertas.md) y ajustar [02](02-sincronizacion.md) si difiere de Android.
 
 ## FI.5 · Deep link en iOS (gratis: custom scheme)

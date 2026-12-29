@@ -44,7 +44,7 @@ Formato de cada feature: **Objetivo**, **RF** (requisitos funcionales del spec),
 |---|---|---|
 | F0.1 | Higiene del repo (git, .gitignore, env, IDs de app) | ✅ |
 | F0.2 | Estructura base (carpetas, Riverpod, go_router, theme) | ✅ |
-| F0.3 | PoC del player en Android | ⬜ |
+| F0.3 | PoC del player en Android | 🟨 |
 | F0.4 | Pruebas del PoC en dispositivo real con Premium | ⬜ |
 | F0.5 | Proyecto Supabase (local + cloud dev) | ✅ |
 | F0.6 | Google Cloud (OAuth + YouTube Data API) | ⬜ |

@@ -44,7 +44,7 @@
 **Tareas**
 - [ ] Función pura `expectedPositionMs(state, serverNow, durationMs)`.
 - [ ] Controller (Riverpod) que combina `PlaybackState` (Realtime) + `QueueItem` actual + `ClockSync` y expone el estado de UI (`nowPlaying`, `expectedPosition` actualizado cada 500 ms, `isPlaying`).
-- [ ] Interfaz `PlayerPort` (load, cue, play, pause, seek, stream de posición y estado) para desacoplar de `youtube_player_iframe`, con un fake para los tests.
+- [ ] Interfaz `PlayerPort` (load, cue, play, pause, seek, stream de posición y estado) para desacoplar de `youtube_player`, con un fake para los tests.
 - [ ] Lógica de aplicación del estado remoto, anti-bucle (`programmatic`), corrección de drift (umbral de F0.4) y descarte por `state_version`.
 - [ ] Unit tests: cambio de canción, play/pause, seek, drift por encima y por debajo del umbral, eventos viejos ignorados, y que las acciones programáticas no generan RPC.
 
@@ -74,7 +74,9 @@
 **RF:** RF-14 · **Depende de:** F3.4
 
 **Tareas**
-- [ ] `YoutubePlayerAdapter` implementa `PlayerPort` con `youtube_player_iframe`.
+- [ ] `YoutubePlayerAdapter` implementa `PlayerPort` con `youtube_player` y aísla detrás de esa interfaz el acceso a `host` y a los eventos internos del paquete. El PoC fija `youtube_player` en `4.0.3` y `youtube_player_platform_interface` en `0.1.3` porque depende de esas interfaces internas.
+  El PoC espera a que exista `host` antes de montar la vista para evitar `_Closed` al salir temprano y exige un `playing` de la carga actual antes de avanzar, porque `ended` llega sin ID y los metadatos solo se emiten cuando cambian. [Issue #1194](https://github.com/sarbagyastha/youtube_player_flutter/issues/1194)
+- [ ] Corregir el desfase con la posición que informa el reproductor y limitar `startSeconds` a la duración del video cuando se conozca.
 - [ ] En `JamScreen`, si el miembro está en modo `remote`: montar el player visible (≥200×200) en la parte superior.
 - [ ] Mantener la pantalla encendida mientras suena, si F0.4 lo requiere (`wakelock_plus`).
 - [ ] Manejar buffering (resync al salir) y el botón "Tocar para sincronizar" si el autoplay es bloqueado.
