@@ -194,7 +194,7 @@ La lógica compartida con `leave_jam` vive en una función interna `_remove_memb
 
 ## Edge Function `spotify-search`
 
-Implementada en [F0.7](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android) y desplegada en el proyecto cloud el 2026-12-29. Falta probarla desde la app en el teléfono.
+Implementada en [F0.7](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android) y desplegada en el proyecto cloud el 2026-12-29. Ese mismo día se probó desde la app en un teléfono Android.
 
 - `POST /functions/v1/spotify-search` con body `{ "q": "..." }`. La función recorta `q`, colapsa los espacios y exige entre 2 y 100 caracteres. El cuerpo admite hasta 4 KB.
 - **Acceso temporal hasta [F1.1](11-etapa-1-cuenta-y-jam.md):** `verify_jwt = false` solo en esta función, porque la app aún no tiene sesión y la clave publishable no es un JWT. La función compara la cabecera `apikey` con los valores del objeto JSON `SUPABASE_PUBLISHABLE_KEYS`. Esa clave viaja en la app, así que no identifica a un usuario ni impide el abuso de la cuota. El usuario aceptó ese riesgo de forma temporal, hasta que F1.1 exija la sesión ([R17](90-riesgos-y-decisiones-abiertas.md#riesgos)). [Variables de las funciones](https://supabase.com/docs/guides/functions/secrets)

@@ -193,7 +193,7 @@ La prueba inicial usa el emulador Android con Play Store. El usuario instala la 
 - Con el APK final en el mismo Motorola (2026-12-29), tras aceptar una vez, dos cierres forzados de Music Jam seguidos de reaperturas conectaron automáticamente en 409 ms y 360–395 ms. Desconectar y pulsar Conectar tardó 395 ms. El registro de Android mostró cero ventanas de permiso en los tres casos. Spotify seguía abierto en segundo plano. Falta probar con Spotify cerrado y tras reiniciar el móvil.
 - En esa versión, la búsqueda sin un token vigente mostraba «Agree». Se decidió buscar desde el servidor.
   Límite aceptado del PoC: si se sale antes del timeout de 15 s de App Remote, la marca se conserva.
-- Pendientes la pantalla bloqueada, la pérdida de conexión y la prueba con dos cuentas.
+- F0.7 sigue abierta. Pendientes la pantalla bloqueada, Spotify cerrado, el reinicio del móvil, la pérdida de conexión y la prueba con dos cuentas.
 - [ ] Con dos cuentas Premium, comprobar si ambos clientes pueden reproducir la misma canción, hacer seek y mantenerse dentro del umbral de sincronización del plan.
 - [ ] Repetir los escenarios que requieren un móvil físico cuando lo indique el usuario.
 
@@ -207,7 +207,10 @@ La búsqueda usa la Edge Function [`spotify-search`](01-modelo-datos-supabase.md
   - Tres búsquedas respondieron `200` con 10 resultados cada una: la primera en 949 ms, la misma repetida en 383 ms y otra con acentos en 447 ms. Son mediciones únicas.
   - Una consulta corta y un cuerpo de 5 KB dieron `400 BAD_QUERY`, un `GET` dio `405` y una petición sin clave dio `401 UNAUTHORIZED`.
   - Una clave falsa dio `401` «Invalid API key» con cuerpo `{message, hint}`. Parece responder el gateway de Supabase, no la función.
-- [ ] Pendiente: buscar desde la app en el teléfono y comprobar que no abre ninguna ventana de permiso, con Spotify conectado y sin conectar.
+- [x] Buscar desde la app en el teléfono y comprobar que no abre ninguna ventana de permiso, con Spotify conectado y sin conectar (Motorola Edge 60 Fusion, Android 17, 2026-12-29).
+  - «electric feel mgmt» con App Remote conectado y «cafe tacvba eres» sin conectar mostraron resultados con ISRC.
+  - El registro de actividades de Android no recogió ninguna ventana de autorización de Spotify durante la prueba.
+  - La conexión al abrir la pantalla tardó 4955 ms, más que los 433–592 ms anteriores. Es una sola medición y no se ha determinado la causa.
 - [x] Comprobar con Client Credentials si llegan el ISRC y la carátula. Los 30 resultados incluyeron ISRC, carátula y duración. La referencia de Spotify marca `external_ids` como obsoleto. [Search](https://developer.spotify.com/documentation/web-api/reference/search)
 
 **Adaptaciones tras F0.7**
