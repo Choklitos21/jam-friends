@@ -15,7 +15,7 @@
 - [ ] `flutter pub add google_sign_in`.
 - [ ] `features/auth/data/auth_repository.dart`: `signInWithGoogle()` usa `GoogleSignIn` (con `serverClientId = GOOGLE_WEB_CLIENT_ID`) → `idToken`/`accessToken` → `supabase.auth.signInWithIdToken(...)`. Además `signOut()` (Google + Supabase) y el stream `authStateChanges`.
 - [ ] Provider `authStateProvider` (stream de `Session?`).
-- [ ] `LoginScreen`: botón "Continuar con Google" (según las guías de branding de Google), estados de carga y error, y aviso "Requiere YouTube Music Premium" (spec §12.9, solo informativo).
+- [ ] `LoginScreen`: botón "Continuar con Google" (según las guías de branding de Google), estados de carga y error, y aviso informativo de que para escuchar hace falta Spotify Premium. Sustituye al aviso de YouTube Music Premium de la spec §12.9.
 - [ ] Guard en go_router: sin sesión → `/login`; con sesión y en `/login` → `/`. Se preserva la ruta pendiente (ej. `/j/ABC123`) para volver a ella después del login.
 - [ ] Exigir la sesión del usuario en [`spotify-search`](01-modelo-datos-supabase.md#edge-function-spotify-search) y retirar la validación temporal de `apikey`.
 - [ ] Logout desde el Inicio.
@@ -122,7 +122,7 @@
 - [ ] `ListenModeSheet` (paso obligatorio antes de `join_jam`) con dos opciones claras:
   - **Escuchar desde este dispositivo** (remoto).
   - **Escuchar desde el reproductor principal** (el audio sale de otro teléfono).
-- [ ] Recordatorio "Esta app requiere YouTube Music Premium" (no se verifica, spec §12.9 y §16).
+- [ ] Recordatorio "Para escuchar necesitas Spotify Premium" (no se verifica, spec §12.9 y §16).
 - [ ] Llamar `join_jam(code, mode)` → navegar a `/jam/:id`.
 - [ ] El creador también elige su modo al crear la JAM (por defecto: "este dispositivo", que además es el principal).
 

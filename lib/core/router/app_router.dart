@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../features/auth/presentation/login_screen.dart';
 import '../../features/player/presentation/player_screen.dart';
 import '../../features/spotify/presentation/spotify_screen.dart';
 import '../supabase/backend_health.dart';
@@ -31,9 +32,8 @@ GoRouter appRouter(Ref ref) {
     routes: [
       GoRoute(
         path: Routes.login,
-        builder: (context, state) => PlaceholderScreen(
-          title: 'Login',
-          links: {'Inicio': () => context.go(Routes.home)},
+        builder: (context, state) => LoginScreen(
+          onExit: kDebugMode ? () => context.go(Routes.home) : null,
         ),
       ),
       GoRoute(
