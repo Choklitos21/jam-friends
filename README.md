@@ -14,7 +14,7 @@ Early development. The roadmap, architecture decisions and feature checklist liv
 
 ## Setup
 
-1. Install Flutter (Dart SDK `^3.12.2`).
+1. Install Flutter (Dart SDK `^3.12.2`). Tested with Flutter 3.50.4 (stable) and Dart 3.14.4.
 2. Copy `env/example.json` to `env/dev.json` and fill in your own values. Never commit real values.
 3. Install dependencies and run:
 
