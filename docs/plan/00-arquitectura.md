@@ -83,7 +83,7 @@ Verificado el 2026-09-28. Revisar si cambian los planes de los proveedores.
 
 **Decisión.** Compartir los metadatos de la canción y guardar sus referencias por proveedor en `provider_refs` (`jsonb`) en la misma fila de cola para entregarlos juntos por Realtime. La búsqueda devuelve el mismo formato y `PlayerPort` aísla la reproducción de cada proveedor. [Modelo de datos](01-modelo-datos-supabase.md#queue_items)
 
-**Orden aprobado.** Primero, MVP solo con YouTube y diseño neutral. Después, un [PoC pequeño solo con Spotify](90-riesgos-y-decisiones-abiertas.md#poc-de-spotify-después-del-mvp). Las salas mixtas quedan en espera hasta recibir confirmación escrita de Spotify.
+**Orden aprobado por el usuario el 2026-12-29.** Spotify primero, empezando por [F0.7](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android), y YouTube después. Las salas mixtas quedan en espera hasta recibir confirmación escrita de Spotify.
 
 **Alternativas descartadas.** Un ID fijo de YouTube acoplaría la cola a ese proveedor. Una tabla hija obligaría a combinar eventos de Realtime para reconstruir el ítem.
 

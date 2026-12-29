@@ -2,7 +2,7 @@
 
 [← Índice](README.md)
 
-**Meta:** dejar el proyecto listo y **probar el mayor riesgo técnico** (spec §13): que el player embebido de YouTube funcione dentro de la app. **No se avanza a la Etapa 3 sin cerrar F0.4.**
+**Meta:** dejar el proyecto listo y validar la reproducción en Android según [ADR-08](00-arquitectura.md#adr-08--una-canción-con-una-referencia-por-proveedor). La prioridad es [F0.7](#f07--poc-de-spotify-en-android).
 
 ---
 
@@ -50,6 +50,8 @@
 
 ## F0.3 · PoC del player en Android
 
+**Estado:** 🟨 Aplazada. Se conservan los resultados del emulador.
+
 **Objetivo:** validar en Android las operaciones del player embebido que necesita la JAM.
 **Depende de:** F0.2
 
@@ -91,6 +93,8 @@ Android 17 (API 37), WebView 145, 2026-12-29.
 ---
 
 ## F0.4 · Validación del PoC en un dispositivo real con Premium
+
+**Estado:** ⬜ Aplazada hasta indicación del usuario.
 
 **Objetivo:** conocer los límites reales antes de construir la reproducción compartida (spec §12.9 y §13).
 **Depende de:** F0.3
@@ -151,3 +155,30 @@ Android 17 (API 37), WebView 145, 2026-12-29.
 **Criterios de aceptación**
 - [ ] Checklist de credenciales completo, con los IDs anotados en `env/dev.json` (no versionado).
 - [ ] Un `curl` de prueba a `search.list` con la key desde la terminal responde 200. La key no se pega en ningún archivo versionado ni en chats.
+
+---
+
+## F0.7 · PoC de Spotify en Android
+
+**Objetivo:** evaluar si App Remote y la Web API permiten controlar la reproducción y obtener los datos necesarios para sincronizar una sala solo de Spotify, de uso no comercial.
+**Depende de:** F0.1, F0.2.
+
+La prueba inicial usa el emulador Android con Play Store. El usuario instala la app oficial de Spotify e inicia sesión con su cuenta Premium.
+
+**Tareas**
+- [ ] El usuario registra la app en el panel de Spotify, obtiene el Client ID y registra `ytjam-spotify://callback`, el paquete `com.diegomorales.ytjam` y la huella SHA-1 de debug. El Client ID entra por `--dart-define-from-file`. El Client Secret nunca va en la app. [Registro de la app](https://developer.spotify.com/personal/documentation/android/tutorials/getting-started)
+- [ ] Evaluar `spotify_sdk` `4.5.0` como candidato comunitario Apache-2.0 que envuelve App Remote. Verificar que compila con el proyecto y registrar los artefactos, versiones y orígenes que descarga el build, incluido el AAR de App Remote que documenta el paquete. [Paquete en pub.dev](https://pub.dev/packages/spotify_sdk)
+- [ ] Crear una pantalla solo en debug y reutilizar lo que encaje de F0.3. Probar conexión, reproducción de una canción, pausa, reanudación, seek, estado y posición, cambio de canción y evento de fin.
+- [ ] Medir la precisión del seek y de la posición reportada. Comprobar el comportamiento en segundo plano, con la app oficial ausente, sin sesión, sin Premium si hay una cuenta disponible y al perder y recuperar la conexión.
+- [ ] Buscar canciones en la Web API con acceso Personal y comprobar si aparece `external_ids.isrc`. Registrar los límites de acceso y el comportamiento ante errores de cuota. [Get Track](https://developer.spotify.com/personal/documentation/web-api/reference/get-track)
+- [ ] Identificar el flujo de autenticación que usa el paquete, probar la obtención del token y su caducidad de una hora, y comprobar si permite renovar mediante Authorization Code con PKCE sin Client Secret. [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) · [Renovación de tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens)
+
+**Criterio de salida en emulador**
+- [ ] Con una cuenta Premium documentar qué operaciones funcionan, las medidas de seek y posición, el resultado de búsqueda y renovación del token y cualquier bloqueo reproducible.
+
+**Validación posterior**
+- [ ] Con dos cuentas Premium, comprobar si ambos clientes pueden reproducir la misma canción, hacer seek y mantenerse dentro del umbral de sincronización del plan.
+- [ ] Repetir los escenarios que requieren un móvil físico cuando lo indique el usuario.
+
+**Adaptaciones tras F0.7**
+- Revisar la validación de `add_queue_item`, la búsqueda y su caché, el adaptador de `PlayerPort`, el tratamiento de los errores de YouTube 101/150 y la aplicación de [R1](90-riesgos-y-decisiones-abiertas.md#riesgos) según el proveedor.

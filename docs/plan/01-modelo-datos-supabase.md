@@ -63,7 +63,7 @@ Se llena con un trigger `on auth.users insert` y se actualiza en cada login si c
 | status | text check in ('queued','removed') | los ítems quitados no se borran (auditoría básica) |
 | created_at | timestamptz | |
 
-`provider_refs` tiene la forma `{"youtube":{"id":"…","durationMs":123000}}`. En el MVP, `add_queue_item` exige un objeto con `youtube` como única clave y una referencia con `id` de texto no vacío. La RPC normaliza `0` a `null` tanto en `durationMs` como en `p_duration_ms` y exige un entero positivo o `null` en ambos. Admitir la clave `spotify` se decide en su PoC. [ADR-08](00-arquitectura.md#adr-08--una-canción-con-una-referencia-por-proveedor)
+`provider_refs` tiene la forma `{"youtube":{"id":"…","durationMs":123000}}`. En el contrato documentado para YouTube, `add_queue_item` exige un objeto con `youtube` como única clave y una referencia con `id` de texto no vacío. La RPC normaliza `0` a `null` tanto en `durationMs` como en `p_duration_ms` y exige un entero positivo o `null` en ambos. [ADR-08](00-arquitectura.md#adr-08--una-canción-con-una-referencia-por-proveedor)
 
 **Semántica de la cola.** La cola es la lista de ítems `queued` ordenada por `position`. El ítem actual es el que apunta `playback_state.current_queue_item_id`. Los ítems con `position` menor que el actual ya sonaron y se muestran atenuados; los de `position` mayor son los próximos. Ir a *siguiente* toma el primer ítem con position mayor que la del actual, e ir a *anterior* el último con position menor. Si se quita el ítem actual, se avanza al siguiente.
 
@@ -96,7 +96,7 @@ Si las posiciones fraccionales se acercan demasiado (diferencia menor a 1e-9), l
 ### `search_cache`
 | Columna | Tipo | Notas |
 |---|---|---|
-| provider | text, parte de la PK | `youtube` en el MVP |
+| provider | text, parte de la PK | `youtube` en `youtube-search` |
 | query_norm | text, parte de la PK | minúsculas, trim, espacios colapsados |
 | results | jsonb | lista de `{providerRefs,title,artist,imageUrl,durationMs}` |
 | fetched_at | timestamptz | TTL de 24 h: los catálogos cambian poco y la cuota es escasa |

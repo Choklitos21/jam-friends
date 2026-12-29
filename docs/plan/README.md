@@ -3,9 +3,11 @@
 Roadmap ejecutable del MVP descrito en `YouTube_Music_JAM_Especificacion_Tecnica_MVP_v2.docx`.
 Se trabaja **feature por feature**: cada una tiene tareas con checkbox y criterios de aceptación verificables.
 
+> **Siguiente paso:** [F0.7 · PoC de Spotify en Android](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android). Las etapas 2–4 y sus contratos aún describen YouTube y se revisarán al cerrar F0.7. Las pruebas en móviles físicos quedan aplazadas hasta indicación del usuario.
+
 ## Cómo usar este plan
 
-1. Busca en el tablero de abajo la primera feature `⬜` cuyas dependencias estén todas en `✅`.
+1. Sigue el orden aprobado y comprueba en el tablero que las dependencias de la siguiente feature estén en `✅`.
 2. Cámbiala a `🟨` en el tablero.
 3. Abre el archivo de su etapa e implementa sus tareas, marcando cada `- [ ]` como `- [x]`.
 4. Verifica los **criterios de aceptación**. Además deben pasar `flutter analyze` y `flutter test`, y también `supabase test db` si la feature toca la base de datos.
@@ -34,9 +36,9 @@ Formato de cada feature: **Objetivo**, **RF** (requisitos funcionales del spec),
 
 - **Backend:** Supabase en el plan gratuito (Auth + Postgres + Realtime + Edge Functions + pg_cron). No hay servidor FastAPI propio. Ver ADR-01.
 - **Cliente:** Flutter, con Riverpod, go_router y `supabase_flutter`.
-- **Reproducción:** YouTube en el MVP, con una canción y una referencia por proveedor según [ADR-08](00-arquitectura.md#adr-08--una-canción-con-una-referencia-por-proveedor). El [PoC de Spotify](90-riesgos-y-decisiones-abiertas.md#poc-de-spotify-después-del-mvp) va después del MVP.
+- **Reproducción:** Spotify primero, con una canción y una referencia por proveedor según [ADR-08](00-arquitectura.md#adr-08--una-canción-con-una-referencia-por-proveedor).
 - **Plataformas:** Android primero. iOS queda diferido hasta tener Mac o CI macOS.
-- **Costo:** **cero**, salvo YouTube Music Premium. Las tiendas (Play USD 25 y Apple USD 99/año) son opcionales `💲`. Ver ADR-07.
+- **Costo:** **cero** para el proyecto. Cada participante aporta la suscripción de su proveedor. Las tiendas (Play USD 25 y Apple USD 99/año) son opcionales `💲`. Ver ADR-07.
 
 ## Tablero de progreso
 
@@ -45,10 +47,11 @@ Formato de cada feature: **Objetivo**, **RF** (requisitos funcionales del spec),
 |---|---|---|
 | F0.1 | Higiene del repo (git, .gitignore, env, IDs de app) | ✅ |
 | F0.2 | Estructura base (carpetas, Riverpod, go_router, theme) | ✅ |
-| F0.3 | PoC del player en Android | 🟨 |
-| F0.4 | Pruebas del PoC en dispositivo real con Premium | ⬜ |
+| F0.3 | PoC del player en Android | 🟨 Aplazada. [Resultados del emulador](10-etapa-0-setup-y-poc.md#resultados-en-el-emulador) |
+| F0.4 | Pruebas del PoC en dispositivo real con Premium | ⬜ Aplazada |
 | F0.5 | Proyecto Supabase (local + cloud dev) | ✅ |
 | F0.6 | Google Cloud (OAuth + YouTube Data API) | ⬜ |
+| F0.7 | [PoC de Spotify en Android](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android) | ⬜ |
 
 ### Etapa 1 — Cuenta y JAM básica
 | ID | Feature | Estado |

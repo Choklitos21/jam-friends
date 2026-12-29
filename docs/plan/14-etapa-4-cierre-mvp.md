@@ -113,7 +113,7 @@
 
 **Depende de:** F4.1–F4.6
 
-Matriz del MVP con YouTube para ejecutar con **2 dispositivos físicos como mínimo** (idealmente 3) y cuentas de prueba:
+Matriz de QA para YouTube con **2 dispositivos físicos como mínimo** (idealmente 3) y cuentas de prueba:
 
 - [ ] 1. Login con Google y creación de una JAM con nombre.
 - [ ] 2. La JAM genera código, link y QR utilizables.

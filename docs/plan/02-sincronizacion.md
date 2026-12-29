@@ -56,7 +56,7 @@ Ante cada cambio de `playback_state` recibido (o después de un refetch):
 
 ### Referencia ausente
 
-En el MVP, la RPC exige `youtube`, así que una referencia ausente solo se contempla como caso defensivo del adaptador. Si falta la referencia del proveedor local, `PlayerPort` detiene el reproductor y descarta la carga anterior y sus eventos pendientes. El ítem queda no disponible para ese participante, que ve un aviso y sigue el estado compartido sin solicitar un avance.
+El contrato documentado para YouTube exige la clave `youtube`, así que una referencia ausente solo se contempla como caso defensivo del adaptador. Si falta la referencia del proveedor local, `PlayerPort` detiene el reproductor y descarta la carga anterior y sus eventos pendientes. El ítem queda no disponible para ese participante, que ve un aviso y sigue el estado compartido sin solicitar un avance.
 
 ## Acciones del usuario
 

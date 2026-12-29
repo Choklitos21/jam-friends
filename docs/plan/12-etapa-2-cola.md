@@ -20,7 +20,7 @@
 
 **Criterios de aceptación**
 - [ ] `supabase test db` en verde.
-- [ ] En el MVP, la RPC acepta únicamente la referencia `youtube`. Los rechazos dejan intactas la cola y su versión.
+- [ ] En el flujo de YouTube, la RPC acepta únicamente la referencia `youtube`. Los rechazos dejan intactas la cola y su versión.
 
 ---
 
