@@ -167,16 +167,33 @@ La prueba inicial usa el emulador Android con Play Store. El usuario instala la 
 
 **Tareas**
 - [ ] El usuario registra la app en el panel de Spotify, obtiene el Client ID y registra `ytjam-spotify://callback`, el paquete `com.diegomorales.ytjam` y la huella SHA-1 de debug. El Client ID entra por `--dart-define-from-file`. El Client Secret nunca va en la app. [Registro de la app](https://developer.spotify.com/personal/documentation/android/tutorials/getting-started)
+  Para probar con el Client ID registrado, compilar con `flutter build apk --debug --dart-define-from-file=env/example.json --dart-define-from-file=env/dev.json`. El segundo archivo aporta el Client ID local.
 - [ ] Evaluar `spotify_sdk` `4.5.0` como candidato comunitario Apache-2.0 que envuelve App Remote. Verificar que compila con el proyecto y registrar los artefactos, versiones y orígenes que descarga el build, incluido el AAR de App Remote que documenta el paquete. [Paquete en pub.dev](https://pub.dev/packages/spotify_sdk)
+  JitPack se habilita temporalmente solo para `com.github.stuhlmeier:kotlin-events:v2.0`. Retirar el repositorio al actualizar a `spotify_sdk` `5.0.0`, que elimina esa dependencia. [Cambio en spotify_sdk](https://github.com/brim-borium/spotify_sdk/pull/351)
+  - SHA-256 verificado del AAR App Remote `0.8.0` de GitHub Releases: `b5a6dd880eaf01f63a871cba9ef7af77c341f8a94ffc8fdf2e9021f9a9d4c198`.
+  - SHA-256 verificado del JAR `kotlin-events:v2.0` de JitPack (10 031 bytes): `2aa92d36de6ac488befef1619587a6db66224c2d0b8983dea845b148a30cb639`.
+  - SHA-256 verificado del POM de JitPack: `a6aa9ca0b6440c40fea9c85bdce7e62a02e74086324819abfb120576f29db57d`.
 - [ ] Crear una pantalla solo en debug y reutilizar lo que encaje de F0.3. Probar conexión, reproducción de una canción, pausa, reanudación, seek, estado y posición, cambio de canción y evento de fin.
 - [ ] Medir la precisión del seek y de la posición reportada. Comprobar el comportamiento en segundo plano, con la app oficial ausente, sin sesión, sin Premium si hay una cuenta disponible y al perder y recuperar la conexión.
 - [ ] Buscar canciones en la Web API con acceso Personal y comprobar si aparece `external_ids.isrc`. Registrar los límites de acceso y el comportamiento ante errores de cuota. [Get Track](https://developer.spotify.com/personal/documentation/web-api/reference/get-track)
+  En la pantalla de depuración, la URL de cada canción se puede seleccionar. La interfaz final deberá abrir la ficha de Spotify al tocar el enlace.
 - [ ] Identificar el flujo de autenticación que usa el paquete, probar la obtención del token y su caducidad de una hora, y comprobar si permite renovar mediante Authorization Code con PKCE sin Client Secret. [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) · [Renovación de tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens)
+  En Android, `getAccessToken` solicita `TOKEN` al SDK oficial de autenticación. Este puede usar PKCE, pero `spotify_sdk` 4.5.0 solo devuelve el token de acceso. El PoC vuelve a solicitarlo al caducar o ante un `401`. [Changelog de Spotify Android Auth](https://github.com/spotify/android-auth/blob/master/CHANGELOG.md)
+  Si la ventana de Spotify nunca devuelve un resultado de autorización, la pantalla queda esperando y el plugin conserva la operación pendiente.
 
 **Criterio de salida en emulador**
 - [ ] Con una cuenta Premium documentar qué operaciones funcionan, las medidas de seek y posición, el resultado de búsqueda y renovación del token y cualquier bloqueo reproducible.
 
 **Validación posterior**
+- Motorola Edge 60 Fusion, Android 17 (API 37), Spotify `9.2.10.3040`, 2026-12-29. El primer intento de App Remote quedó en «Conectando». `logcat` mostró `Background activity launch blocked` al intentar abrir `AuthorizationActivityInternalProxy` desde segundo plano, y el SDK nunca llamó a `onFailure`. `getAccessToken` sí abrió la autorización desde nuestra actividad visible.
+- Tras autorizar en primer plano, conectar tardó 433–592 ms, reproducir 275 ms, pausar 321–371 ms y reanudar 285 ms. El primer estado de Spotify que confirmó cada orden dio esas latencias y, en los saltos de ±10 s, una latencia de 162–268 ms con una diferencia de 0 ms. Estas medidas corresponden al estado reportado por Spotify. El audio quedó fuera de la medición.
+- En ventanas de 20 consultas de posición cada 3 s, la mediana fue de 0,5–3 ms. El máximo absoluto fue de 34–40 ms en primer plano y de 105 ms en la primera consulta al volver de segundo plano. Cada diferencia se calcula contra la posición estimada a partir de la consulta anterior. La estimación se reinicia con cada consulta.
+- La búsqueda devolvió carátula, duración e ISRC. El fin se infirió correctamente y Spotify inició otra canción sin una orden de la prueba. Se atribuyó el cambio al autoplay como hipótesis. La sala tendrá que ordenar a tiempo la reproducción de la siguiente canción de su cola.
+- En segundo plano la música siguió sonando y las consultas se detuvieron unos 11 s, hasta volver a abrir la app. Android pudo haber congelado el proceso, pendiente de confirmar. Estudiar un servicio en primer plano.
+- Con el APK final en el mismo Motorola (2026-12-29), tras aceptar una vez, dos cierres forzados de Music Jam seguidos de reaperturas conectaron automáticamente en 409 ms y 360–395 ms. Desconectar y pulsar Conectar tardó 395 ms. El registro de Android mostró cero ventanas de permiso en los tres casos. Spotify seguía abierto en segundo plano. Falta probar con Spotify cerrado y tras reiniciar el móvil.
+- La búsqueda sin un token vigente aún puede mostrar «Agree». Queda por decidir si conviene buscar desde el servidor.
+  Límite aceptado del PoC: si se sale antes del timeout de 15 s de App Remote, la marca se conserva.
+- Pendientes la pantalla bloqueada, la pérdida de conexión, la caducidad del token y la prueba con dos cuentas.
 - [ ] Con dos cuentas Premium, comprobar si ambos clientes pueden reproducir la misma canción, hacer seek y mantenerse dentro del umbral de sincronización del plan.
 - [ ] Repetir los escenarios que requieren un móvil físico cuando lo indique el usuario.
 
