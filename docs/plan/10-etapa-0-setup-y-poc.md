@@ -177,12 +177,12 @@ La prueba inicial usa el emulador Android con Play Store. El usuario instala la 
 - [ ] Medir la precisión del seek y de la posición reportada. Comprobar el comportamiento en segundo plano, con la app oficial ausente, sin sesión, sin Premium si hay una cuenta disponible y al perder y recuperar la conexión.
 - [ ] Buscar canciones en la Web API con acceso Personal y comprobar si aparece `external_ids.isrc`. Registrar los límites de acceso y el comportamiento ante errores de cuota. [Get Track](https://developer.spotify.com/personal/documentation/web-api/reference/get-track)
   En la pantalla de depuración, la URL de cada canción se puede seleccionar. La interfaz final deberá abrir la ficha de Spotify al tocar el enlace.
-- [ ] Identificar el flujo de autenticación que usa el paquete, probar la obtención del token y su caducidad de una hora, y comprobar si permite renovar mediante Authorization Code con PKCE sin Client Secret. [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) · [Renovación de tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens)
-  En Android, `getAccessToken` solicita `TOKEN` al SDK oficial de autenticación. Este puede usar PKCE, pero `spotify_sdk` 4.5.0 solo devuelve el token de acceso. El PoC vuelve a solicitarlo al caducar o ante un `401`. [Changelog de Spotify Android Auth](https://github.com/spotify/android-auth/blob/master/CHANGELOG.md)
+- [ ] Identificar el flujo de autenticación que usa el paquete, probar la obtención del token de la primera autorización al conectar y su caducidad de una hora, que ya no afecta a la búsqueda, y comprobar si permite renovar mediante Authorization Code con PKCE sin Client Secret. [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) · [Renovación de tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens)
+  En Android, `getAccessToken` solicita `TOKEN` al SDK oficial de autenticación. Este puede usar PKCE, pero `spotify_sdk` 4.5.0 solo devuelve el token de acceso. El PoC lo solicita solo para la primera autorización al conectar. La búsqueda no lo usa. [Changelog de Spotify Android Auth](https://github.com/spotify/android-auth/blob/master/CHANGELOG.md)
   Si la ventana de Spotify nunca devuelve un resultado de autorización, la pantalla queda esperando y el plugin conserva la operación pendiente.
 
 **Criterio de salida en emulador**
-- [ ] Con una cuenta Premium documentar qué operaciones funcionan, las medidas de seek y posición, el resultado de búsqueda y renovación del token y cualquier bloqueo reproducible.
+- [ ] Con una cuenta Premium documentar qué operaciones funcionan, las medidas de seek y posición, el resultado de la búsqueda, la obtención del token de la primera autorización al conectar y cualquier bloqueo reproducible.
 
 **Validación posterior**
 - Motorola Edge 60 Fusion, Android 17 (API 37), Spotify `9.2.10.3040`, 2026-12-29. El primer intento de App Remote quedó en «Conectando». `logcat` mostró `Background activity launch blocked` al intentar abrir `AuthorizationActivityInternalProxy` desde segundo plano, y el SDK nunca llamó a `onFailure`. `getAccessToken` sí abrió la autorización desde nuestra actividad visible.
@@ -191,11 +191,24 @@ La prueba inicial usa el emulador Android con Play Store. El usuario instala la 
 - La búsqueda devolvió carátula, duración e ISRC. El fin se infirió correctamente y Spotify inició otra canción sin una orden de la prueba. Se atribuyó el cambio al autoplay como hipótesis. La sala tendrá que ordenar a tiempo la reproducción de la siguiente canción de su cola.
 - En segundo plano la música siguió sonando y las consultas se detuvieron unos 11 s, hasta volver a abrir la app. Android pudo haber congelado el proceso, pendiente de confirmar. Estudiar un servicio en primer plano.
 - Con el APK final en el mismo Motorola (2026-12-29), tras aceptar una vez, dos cierres forzados de Music Jam seguidos de reaperturas conectaron automáticamente en 409 ms y 360–395 ms. Desconectar y pulsar Conectar tardó 395 ms. El registro de Android mostró cero ventanas de permiso en los tres casos. Spotify seguía abierto en segundo plano. Falta probar con Spotify cerrado y tras reiniciar el móvil.
-- La búsqueda sin un token vigente aún puede mostrar «Agree». Queda por decidir si conviene buscar desde el servidor.
+- En esa versión, la búsqueda sin un token vigente mostraba «Agree». Se decidió buscar desde el servidor.
   Límite aceptado del PoC: si se sale antes del timeout de 15 s de App Remote, la marca se conserva.
-- Pendientes la pantalla bloqueada, la pérdida de conexión, la caducidad del token y la prueba con dos cuentas.
+- Pendientes la pantalla bloqueada, la pérdida de conexión y la prueba con dos cuentas.
 - [ ] Con dos cuentas Premium, comprobar si ambos clientes pueden reproducir la misma canción, hacer seek y mantenerse dentro del umbral de sincronización del plan.
 - [ ] Repetir los escenarios que requieren un móvil físico cuando lo indique el usuario.
+
+**Búsqueda desde el servidor**
+
+La búsqueda usa la Edge Function [`spotify-search`](01-modelo-datos-supabase.md#edge-function-spotify-search) con Client Credentials, sin token de usuario. La app reserva `getAccessToken` para la primera autorización al conectar. Buscar funciona sin conexión con la app de Spotify. [Client Credentials](https://developer.spotify.com/documentation/web-api/tutorials/client-credentials-flow)
+
+- [x] Implementar la función, con pruebas en Node que simulan las respuestas de Spotify.
+- [x] Conectar la búsqueda de la pantalla de depuración a la función y retirar la búsqueda con token de usuario.
+- [x] Desplegar la función en el proyecto cloud y probarla con la clave publishable (2026-12-29).
+  - Tres búsquedas respondieron `200` con 10 resultados cada una: la primera en 949 ms, la misma repetida en 383 ms y otra con acentos en 447 ms. Son mediciones únicas.
+  - Una consulta corta y un cuerpo de 5 KB dieron `400 BAD_QUERY`, un `GET` dio `405` y una petición sin clave dio `401 UNAUTHORIZED`.
+  - Una clave falsa dio `401` «Invalid API key» con cuerpo `{message, hint}`. Parece responder el gateway de Supabase, no la función.
+- [ ] Pendiente: buscar desde la app en el teléfono y comprobar que no abre ninguna ventana de permiso, con Spotify conectado y sin conectar.
+- [x] Comprobar con Client Credentials si llegan el ISRC y la carátula. Los 30 resultados incluyeron ISRC, carátula y duración. La referencia de Spotify marca `external_ids` como obsoleto. [Search](https://developer.spotify.com/documentation/web-api/reference/search)
 
 **Adaptaciones tras F0.7**
 - Revisar la validación de `add_queue_item`, la búsqueda y su caché, el adaptador de `PlayerPort`, el tratamiento de los errores de YouTube 101/150 y la aplicación de [R1](90-riesgos-y-decisiones-abiertas.md#riesgos) según el proveedor.

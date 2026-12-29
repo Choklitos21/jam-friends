@@ -28,6 +28,8 @@
 
 **RF:** RF-07, RF-08 · **Depende de:** F0.6, F0.5
 
+La búsqueda de Spotify se adelantó a [F0.7](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android) con una función propia, [`spotify-search`](01-modelo-datos-supabase.md#edge-function-spotify-search). Queda fuera de `search_cache` porque sus resultados no se almacenan. Pendiente para Spotify: exigir sesión desde F1.1, definir el límite por usuario y aceptar su referencia en `add_queue_item`. Las tareas siguientes describen solo YouTube.
+
 **Tareas**
 - [ ] Migraciones `search_cache` con PK `(provider, query_norm)` y `search_usage` (sin acceso desde el cliente).
 - [ ] `supabase functions new youtube-search`; implementación según [01](01-modelo-datos-supabase.md#edge-function-youtube-search): normalización, cache (TTL 24 h), rate-limit por usuario, `search.list` + un `videos.list` agrupado, parseo de duración ISO 8601, decodificación de HTML y limpieza de " - Topic".

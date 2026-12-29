@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spotify_sdk/spotify_sdk.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../domain/spotify_demo.dart';
 
@@ -64,9 +65,7 @@ class SpotifyDemoSession extends ChangeNotifier {
   bool _searching = false;
   bool _mustAuthorize = false;
   bool? _canPlayOnDemand;
-  int _authVersion = 0;
   String? _accessToken;
-  Future<String>? _tokenInFlight;
   Future<void>? _lateCleanup;
   int _cleanupGeneration = 0;
   Duration _tokenExpiry = Duration.zero;
@@ -98,7 +97,6 @@ class SpotifyDemoSession extends ChangeNotifier {
   Uint8List? _artwork;
   String? _imageId;
   final _transitions = <String>[];
-  String? _tokenRequest;
   String? _remoteError;
   String? _searchError;
   List<SpotifyDemoTrack>? _results;
@@ -116,7 +114,6 @@ class SpotifyDemoSession extends ChangeNotifier {
   List<String> get positionReads =>
       List.unmodifiable(_positionReads.reversed.take(8));
   String get measurementLog => _log.join('\n');
-  String? get tokenRequest => _tokenRequest;
   bool get periodicPolling => _pollTimer != null;
   bool get canQueryPosition =>
       _connection == SpotifyConnection.connected && !_polling;
@@ -165,7 +162,7 @@ class SpotifyDemoSession extends ChangeNotifier {
       if (!await _platform.isSpotifyInstalled()) {
         throw const SpotifyNotInstalledException('');
       }
-      if (!authorized && await _getToken(_authVersion) == null) return;
+      if (!authorized) await _authorize();
       if (_disposed) return;
       _remoteOwner[_platform] = this;
       _connectionSub ??= _platform.subscribeConnectionStatus().listen(
@@ -320,7 +317,6 @@ class SpotifyDemoSession extends ChangeNotifier {
     if (_disposed || _sending || _connection != SpotifyConnection.connected) {
       return;
     }
-    _cancelSearch();
     await _run('Desconectar', () async {
       try {
         if (!await _platform.disconnect()) {
@@ -389,28 +385,25 @@ class SpotifyDemoSession extends ChangeNotifier {
   }
 
   Future<void> search(String input) async {
-    final query = input.trim();
-    if (_disposed ||
-        !configured ||
-        query.isEmpty ||
-        _searching ||
-        searchCoolingDown) {
+    final query = input.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (_disposed || _searching || searchCoolingDown) return;
+    if (query.runes.length < 2 || query.runes.length > 100) {
+      _searchError = 'Escribe entre 2 y 100 caracteres.';
+      _notify();
       return;
     }
     _searching = true;
     _searchError = null;
-    final version = _authVersion;
     _notify();
     try {
-      final tracks = await _searchWithToken(query, version);
-      if (_isCurrentAuth(version)) _results = tracks;
+      final tracks = await _search.search(query);
+      if (!_disposed) _results = tracks;
     } on Exception catch (error) {
-      if (!_isCurrentAuth(version)) return;
-      final cause = error is SpotifySearchHttpError ? error.error : error;
-      _searchError = spotifyErrorMessage(cause);
-      _recordSearchError(error, cause);
-      if (cause is SpotifyRetryableException) {
-        final wait = cause.retryAfter ?? const Duration(seconds: 1);
+      if (_disposed) return;
+      _searchError = spotifyErrorMessage(error);
+      _recordSearchError(error);
+      if (error is SpotifyRetryableException) {
+        final wait = error.retryAfter ?? const Duration(seconds: 1);
         _retryAt = _now() + wait;
         if (wait > Duration.zero) {
           _searchError =
@@ -425,56 +418,27 @@ class SpotifyDemoSession extends ChangeNotifier {
     }
   }
 
-  void _recordSearchError(Object error, Object cause) {
-    final status = switch (error) {
-      SpotifySearchHttpError() => 'HTTP ${error.status}',
-      SpotifySearchUnauthorized() => 'HTTP 401',
-      SpotifyRetryableException() => 'HTTP 429',
+  void _recordSearchError(Exception error) {
+    final cause = switch (error) {
+      SpotifyRetryableException(:final retryAfter) =>
+        '${error is SpotifyQuotaExceededException ? 'QUOTA_EXCEEDED' : 'RATE_LIMITED'}'
+            ' · Retry-After: ${retryAfter == null ? 'no informado' : '${retryAfter.inMilliseconds} ms'}',
+      FunctionException(:final status) when status != 0 => 'HTTP $status',
       _ => 'sin código HTTP',
     };
-    final retry = cause is SpotifyRetryableException
-        ? ' · ${cause is SpotifyQuotaExceededException ? 'QUOTA_EXCEEDED' : 'límite de frecuencia'}'
-              ' · Retry-After: ${cause.retryAfter == null ? 'no informado' : '${cause.retryAfter!.inMilliseconds} ms'}'
-        : '';
-    _record('Error de búsqueda: $status$retry · ${spotifyErrorMessage(cause)}');
+    _record('Error de búsqueda: $cause · ${spotifyErrorMessage(error)}');
   }
 
-  Future<List<SpotifyDemoTrack>> _searchWithToken(
-    String query,
-    int version,
-  ) async {
-    final token = await _getToken(version);
-    if (token == null) return [];
-    try {
-      return await _search.search(query, token);
-    } on SpotifySearchUnauthorized catch (error) {
-      if (!_isCurrentAuth(version)) return [];
-      _recordSearchError(error, error);
-      _accessToken = null;
-      final renewedToken = await _getToken(version);
-      if (renewedToken == null) return [];
-      try {
-        return await _search.search(query, renewedToken);
-      } on SpotifySearchUnauthorized {
-        if (_isCurrentAuth(version)) _accessToken = null;
-        rethrow;
-      }
-    }
-  }
-
-  Future<String?> _getToken(int version) async {
-    if (!_isCurrentAuth(version)) return null;
-    if (_accessToken case final String token when _now() < _tokenExpiry) {
-      return token;
-    }
-    final request = _tokenInFlight ??= _requestToken();
-    final String token;
-    try {
-      token = await request;
-    } finally {
-      if (_tokenInFlight == request) _tokenInFlight = null;
-    }
-    if (!_isCurrentAuth(version)) return null;
+  Future<void> _authorize() async {
+    if (_accessToken != null && _now() < _tokenExpiry) return;
+    _record('Se solicitó un token de acceso nuevo.');
+    _notify();
+    final token = await _platform.getAccessToken(
+      clientId: clientId,
+      redirectUrl: redirect,
+      scope: _remoteScope,
+    );
+    if (_disposed) return;
     if (token.isEmpty) {
       throw const SpotifyAuthenticationException(
         '',
@@ -483,28 +447,9 @@ class SpotifyDemoSession extends ChangeNotifier {
     }
     _accessToken = token;
     _tokenExpiry = _now() + _tokenLifetime;
-    return token;
-  }
-
-  Future<String> _requestToken() {
-    _tokenRequest = _record('Se solicitó un token de acceso nuevo.');
-    _notify();
-    return _platform.getAccessToken(
-      clientId: clientId,
-      redirectUrl: redirect,
-      scope: _remoteScope,
-    );
-  }
-
-  bool _isCurrentAuth(int version) => !_disposed && version == _authVersion;
-
-  void _cancelSearch() {
-    _authVersion++;
-    _results = null;
   }
 
   void _forgetToken() {
-    _cancelSearch();
     _accessToken = null;
     _tokenExpiry = Duration.zero;
   }

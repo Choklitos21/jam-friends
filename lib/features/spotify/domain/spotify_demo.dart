@@ -1,14 +1,15 @@
 import 'dart:async';
 
-import 'package:http/http.dart' show ClientException;
 import 'package:spotify_sdk/spotify_sdk.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show FunctionException, FunctionsFetchException;
 
 class SpotifyDemoTrack {
   const SpotifyDemoTrack({
     required this.uri,
     required this.title,
     required this.artist,
-    required this.durationMs,
+    this.durationMs,
     this.isrc,
     this.artwork,
   });
@@ -16,7 +17,7 @@ class SpotifyDemoTrack {
   final String uri;
   final String title;
   final String artist;
-  final int durationMs;
+  final int? durationMs;
   final String? isrc;
   final Uri? artwork;
 
@@ -32,19 +33,8 @@ Uri? spotifyContentLink(String? uri) {
       : Uri.https('open.spotify.com', '/${match[1]}/${match[2]}');
 }
 
-class SpotifySearchUnauthorized implements Exception {
-  const SpotifySearchUnauthorized();
-}
-
-class SpotifySearchHttpError implements Exception {
-  const SpotifySearchHttpError(this.status, this.error);
-
-  final int status;
-  final SpotifyException error;
-}
-
 abstract interface class SpotifySearch {
-  Future<List<SpotifyDemoTrack>> search(String query, String accessToken);
+  Future<List<SpotifyDemoTrack>> search(String query);
 }
 
 class SpotifySample {
@@ -130,17 +120,16 @@ String spotifyErrorMessage(Object error) {
     SpotifyPremiumRequiredException() =>
       'Esta acción requiere una suscripción Spotify Premium.',
     SpotifyQuotaExceededException() =>
-      'Se agotó la cuota de la aplicación en Spotify.',
-    SpotifyRateLimitException() =>
-      'Spotify limitó temporalmente la frecuencia de las búsquedas.',
+      'Se agotó la cuota de búsquedas de Spotify.',
+    SpotifyRateLimitException() => 'Demasiadas búsquedas seguidas.',
     SpotifyUserCancelledException() => 'Autorización de Spotify cancelada.',
-    SpotifySearchUnauthorized() =>
-      'La autorización de Spotify caducó o fue rechazada.',
-    ClientException() ||
-    TimeoutException() => 'No se pudo conectar a Spotify. Revisa la conexión.',
+    FunctionsFetchException() ||
+    TimeoutException() => 'No se pudo conectar. Revisa la conexión.',
+    FunctionException() || FormatException() =>
+      'No se pudo completar la búsqueda. Inténtalo de nuevo.',
     _ => switch (code) {
       'notloggedinexception' => 'Inicia sesión en la app de Spotify.',
-      'usernotauthorizedexception' || 'http_403' => 'Spotify denegó el acceso. Comprueba que tu cuenta está autorizada en la aplicación.',
+      'usernotauthorizedexception' => 'Spotify denegó el acceso. Comprueba que tu cuenta está autorizada en la aplicación.',
       'authenticationfailedexception' || 'authenticationerror' => 'Spotify no pudo autorizar la aplicación. Revisa su registro y el acceso de tu cuenta.',
       'offlinemodeexception' || 'network_error' =>
         'Spotify está sin conexión. Revisa la red y el modo sin conexión.',

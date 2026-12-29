@@ -17,6 +17,7 @@
 - [ ] Provider `authStateProvider` (stream de `Session?`).
 - [ ] `LoginScreen`: botón "Continuar con Google" (según las guías de branding de Google), estados de carga y error, y aviso "Requiere YouTube Music Premium" (spec §12.9, solo informativo).
 - [ ] Guard en go_router: sin sesión → `/login`; con sesión y en `/login` → `/`. Se preserva la ruta pendiente (ej. `/j/ABC123`) para volver a ella después del login.
+- [ ] Exigir la sesión del usuario en [`spotify-search`](01-modelo-datos-supabase.md#edge-function-spotify-search) y retirar la validación temporal de `apikey`.
 - [ ] Logout desde el Inicio.
 - [ ] Tests: repositorio con mocks; redirect del router con y sin sesión.
 

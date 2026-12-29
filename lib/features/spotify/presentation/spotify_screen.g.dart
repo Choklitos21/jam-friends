@@ -54,4 +54,4 @@ final class SpotifySessionProvider
   }
 }
 
-String _$spotifySessionHash() => r'19421095ae3e87b22451ab8f3b126c3dc4ea5444';
+String _$spotifySessionHash() => r'639ab513d6eb6b687561336745ef64f64bb78d9e';

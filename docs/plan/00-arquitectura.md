@@ -12,6 +12,7 @@
 │  - supabase_flutter       │                                │  - Realtime (changes/presence)│
 │  - youtube_player         │        Functions (HTTPS)        │  - pg_cron (limpieza/host)  │
 │    (WebView)              │ ─────────────────────────────▶ │  - Edge Fn youtube-search ──┼──▶ YouTube Data API v3
+│                           │                                │  - Edge Fn spotify-search ──┼──▶ Spotify Web API
 └──────────┬───────────────┘                                 └─────────────────────────────┘
            │ PlayerPort → adaptador de YouTube
            ▼
@@ -33,6 +34,7 @@ Hosting estático gratis (Cloudflare Pages *.pages.dev):
 | PostgreSQL | Postgres de Supabase, con migraciones versionadas en `supabase/migrations/` |
 | WebSocket en tiempo real | Supabase Realtime: *Postgres Changes* para cola, estado y miembros; *Presence* para quién está online |
 | Lógica autoritativa (permisos, cola, estado) | Funciones Postgres `SECURITY DEFINER` expuestas por RPC. Son atómicas (una transacción), validan membresía e incrementan versiones. **Los clientes nunca escriben tablas directamente** |
+| Búsqueda en Spotify con el Client Secret protegido | Edge Function [`spotify-search`](01-modelo-datos-supabase.md#edge-function-spotify-search) con Client Credentials. Sus credenciales viven en los secrets de Supabase. Los resultados no se guardan |
 | Búsqueda en YouTube con la API key protegida | Edge Function `youtube-search` (Deno). La key vive en los secrets de Supabase. La cache va en la tabla `search_cache` |
 | Timers del servidor (desconexiones, transferencia de host) | Heartbeat por RPC + job de `pg_cron` cada minuto |
 | Dominio HTTPS para links | Hosting estático gratis aparte (Supabase no sirve bien `/.well-known/`) |
@@ -113,6 +115,7 @@ test/                            # espejo de lib/
 supabase/
   config.toml
   migrations/                    # YYYYMMDDHHMMSS_<nombre>.sql
+  functions/spotify-search/      # index.ts, handler.ts y sus pruebas
   functions/youtube-search/index.ts
   seed.sql
   tests/                         # pgTAP
@@ -156,7 +159,7 @@ Se agregan con `flutter pub add` en F0.2 y siguientes, fijando la versión que q
   - `GOOGLE_WEB_CLIENT_ID` (serverClientId para `google_sign_in`)
   - `INVITE_BASE_URL` (ej. `https://yt-jam.pages.dev`)
 - `env/*.json`, salvo `env/example.json`, va en `.gitignore`.
-- **Solo en el backend** (`supabase secrets set`): `YOUTUBE_API_KEY`. Nunca en la app, en el repo, en capturas ni en prompts.
+- **Solo en el backend** (`supabase secrets set`): `YOUTUBE_API_KEY`, `SPOTIFY_CLIENT_ID` y `SPOTIFY_CLIENT_SECRET`. El Client ID de Spotify también va en la app, para App Remote. Los demás, nunca en la app, en el repo, en capturas ni en prompts.
 - El keystore de release de Android y `key.properties` quedan fuera del repo (`.gitignore`), con copia de respaldo privada.
 - Regla del workspace: no pegar tokens, keys ni credenciales en chats, issues ni documentos. Si hace falta mostrar una configuración, usar valores ficticios.
 

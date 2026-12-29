@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/widgets/decimal_seconds.dart';
 import '../../../core/config/env.dart';
-import '../data/spotify_web_search.dart';
+import '../../../core/supabase/supabase_providers.dart';
+import '../data/spotify_function_search.dart';
 import '../domain/spotify_demo.dart';
 import 'spotify_demo_session.dart';
 
@@ -17,11 +17,9 @@ part 'spotify_screen.g.dart';
 
 @riverpod
 SpotifyDemoSession spotifySession(Ref ref) {
-  final client = http.Client();
-  ref.onDispose(client.close);
   final session = SpotifyDemoSession(
     clientId: Env.spotifyClientId,
-    search: SpotifyWebSearch(client),
+    search: SpotifyFunctionSearch(ref.watch(supabaseClientProvider)),
     preferences: SharedPreferencesAsync(),
   );
   ref.onDispose(session.dispose);
@@ -331,7 +329,6 @@ class _SpotifyScreenState extends ConsumerState<SpotifyScreen> {
           onPressed: ready ? search : null,
           child: Text(session.searching ? 'Buscando…' : 'Buscar'),
         ),
-        if (session.tokenRequest case final request?) Text(request),
         if (session.searchError case final String error)
           Text(
             error,
@@ -361,7 +358,7 @@ class _SpotifyScreenState extends ConsumerState<SpotifyScreen> {
                       track.title,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    Text('${track.artist} · ${track.durationMs} ms'),
+                    Text('${track.artist} · ${track.durationMs ?? '—'} ms'),
                     SelectableText(track.uri),
                     Text(
                       track.isrc == null

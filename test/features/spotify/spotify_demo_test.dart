@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:spotify_sdk/spotify_sdk.dart';
-import 'package:yt_jam/features/spotify/data/spotify_web_search.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:yt_jam/features/spotify/data/spotify_function_search.dart';
 import 'package:yt_jam/features/spotify/domain/spotify_demo.dart';
 import 'package:yt_jam/features/spotify/presentation/spotify_demo_session.dart';
 
@@ -14,36 +12,36 @@ import 'spotify_fake.dart';
 
 class _MockSearch extends Mock implements SpotifySearch {}
 
-const _searchResponse = {
-  'tracks': {
-    'items': [
-      {
+class _MockClient extends Mock implements SupabaseClient {}
+
+class _MockFunctions extends Mock implements FunctionsClient {}
+
+const _searchResponse = [
+  {
+    'providerRefs': {
+      'spotify': {
+        'id': 'pruebaA',
         'uri': uriA,
-        'name': 'Canción entrañable',
-        'artists': [
-          {'name': 'Una'},
-          {'name': 'Dos'},
-        ],
-        'duration_ms': 200000,
-        'external_ids': {'isrc': 'ISRC123'},
-        'album': {
-          'images': [
-            {'url': 'https://i.scdn.co/image/prueba'},
-          ],
-        },
+        'durationMs': 200000,
+        'isrc': 'ISRC123',
       },
-      null,
-      {
-        'uri': uriB,
-        'name': 'Otra',
-        'artists': [
-          {'name': 'Tres'},
-        ],
-        'duration_ms': 1000,
-      },
-    ],
+    },
+    'title': 'Canción entrañable',
+    'artist': 'Una, Dos',
+    'imageUrl': 'https://i.scdn.co/image/prueba',
+    'durationMs': 200000,
   },
-};
+  null,
+  {
+    'providerRefs': {
+      'spotify': {'id': 'pruebaB', 'uri': uriB, 'durationMs': null},
+    },
+    'title': 'Otra',
+    'artist': 'Tres',
+    'imageUrl': null,
+    'durationMs': null,
+  },
+];
 
 void main() {
   test('la estimación suma tiempo solo al sonar y respeta los límites', () {
@@ -133,39 +131,6 @@ void main() {
     },
   );
 
-  for (final premium in [true, false]) {
-    test('clasifica 403 con requisito Premium: $premium', () async {
-      final webSearch = SpotifyWebSearch(
-        MockClient(
-          (_) async => http.Response(
-            premium
-                ? '{"error":{"reason":"PREMIUM_REQUIRED"}}'
-                : '{"error":{"status":403}}',
-            403,
-          ),
-        ),
-      );
-      await expectLater(
-        webSearch.search('café', 'token-falso'),
-        throwsA(
-          isA<SpotifySearchHttpError>()
-              .having((error) => error.status, 'status', 403)
-              .having(
-                (error) => error.error,
-                'error de Spotify',
-                premium
-                    ? isA<SpotifyPremiumRequiredException>()
-                    : isA<SpotifyAuthenticationException>().having(
-                        (error) => error.code,
-                        'code',
-                        'HTTP_403',
-                      ),
-              ),
-        ),
-      );
-    });
-  }
-
   group('sesión de diagnóstico', () {
     late FakeSpotifyPlatform platform;
     late _MockSearch search;
@@ -190,20 +155,19 @@ void main() {
       await platform.close();
     });
 
-    test('autoriza en primer plano antes de App Remote y comparte el token vigente', () async {
+    test('autoriza en primer plano antes de App Remote y buscar no pide otro token', () async {
       await session.connect();
       expect(platform.authorization, [
         ('token', 'app-remote-control'),
         'conectar',
       ]);
-      when(() => search.search('café', 'token-falso'))
-          .thenAnswer((_) async => []);
+      when(() => search.search('café')).thenAnswer((_) async => []);
       await session.search('café');
       expect(platform.tokenRequests, 1);
       expect(preferences.state.writes, [
         ('spotify_app_remote_authorized', true),
       ]);
-      verify(() => search.search('café', 'token-falso')).called(1);
+      verify(() => search.search('café')).called(1);
     });
 
     test(
@@ -279,6 +243,28 @@ void main() {
       expect(preferences.state.writes, isEmpty);
     });
 
+    test('reintentar tras un fallo ajeno a la autorización pide otro token solo después de una hora', () async {
+      platform.connectError = const SpotifyGeneralException(
+        '',
+        code: 'OfflineModeException',
+      );
+      await session.connect();
+      expect(platform.tokenRequests, 1);
+      now = const Duration(minutes: 59, seconds: 59);
+      await session.connect();
+      expect(platform.tokenRequests, 1);
+      now = const Duration(hours: 1);
+      await session.connect();
+      expect(platform.tokenRequests, 2);
+      expect(platform.authorization, [
+        ('token', 'app-remote-control'),
+        'conectar',
+        'conectar',
+        ('token', 'app-remote-control'),
+        'conectar',
+      ]);
+    });
+
     for (final code in [
       'UserNotAuthorizedException',
       'AuthenticationFailedException',
@@ -344,7 +330,7 @@ void main() {
       expect(platform.tokenRequests, 0);
     });
 
-    test('Desconectar conserva la marca y el token vigente para reconectar y buscar', () async {
+    test('Desconectar conserva la marca y permite reconectar y buscar sin autorizar', () async {
       await session.connect();
       await session.disconnect();
       expect(preferences.state.authorized, isTrue);
@@ -355,33 +341,52 @@ void main() {
         'conectar',
         'conectar',
       ]);
-      when(() => search.search('café', 'token-falso'))
-          .thenAnswer((_) async => []);
+      when(() => search.search('café')).thenAnswer((_) async => []);
       await session.search('café');
       expect(platform.tokenRequests, 1);
-      verify(() => search.search('café', 'token-falso')).called(1);
+      verify(() => search.search('café')).called(1);
     });
 
-    test('conectar y buscar comparten una autorización pendiente', () async {
-      final pending = platform.tokenResponse = Completer<String>();
-      when(() => search.search('café', 'token-falso'))
-          .thenAnswer((_) async => []);
-      final connecting = session.connect();
-      await Future<void>.delayed(Duration.zero);
-      final searching = session.search('café');
-      await Future<void>.delayed(Duration.zero);
-      expect(platform.tokenRequests, 1);
-      expect(platform.authorization, [('token', 'app-remote-control')]);
-      verifyNever(() => search.search(any(), any()));
+    test('busca sin conectar y sin pedir autorización a Spotify', () async {
+      when(() => search.search('café con leche'))
+          .thenAnswer((_) async => parseSpotifySearch(_searchResponse));
+      await session.search('  café \n con   leche ');
+      expect(session.results, hasLength(2));
+      expect(session.searchError, isNull);
+      expect(session.connection, SpotifyConnection.disconnected);
+      expect(platform.authorization, isEmpty);
+      expect(platform.commands, isEmpty);
+      expect(preferences.state.reads, 0);
+    });
 
-      pending.complete('token-falso');
-      await Future.wait([connecting, searching]);
-      expect(platform.tokenRequests, 1);
-      expect(platform.authorization, [
-        ('token', 'app-remote-control'),
-        'conectar',
-      ]);
-      verify(() => search.search('café', 'token-falso')).called(1);
+    test(
+      'exige entre 2 y 100 caracteres antes de llamar a la función',
+      () async {
+        for (final query in ['', ' a ', 'a' * 101]) {
+          await session.search(query);
+          expect(session.searchError, 'Escribe entre 2 y 100 caracteres.');
+        }
+        verifyNever(() => search.search(any()));
+      },
+    );
+
+    test('ningún error de búsqueda pide autorización a Spotify', () async {
+      for (final (error, message) in <(Exception, String)>[
+        (const FunctionsHttpException(status: 401), 'completar la búsqueda'),
+        (const FunctionsHttpException(status: 502), 'completar la búsqueda'),
+        (const FormatException(), 'completar la búsqueda'),
+        (const FunctionsFetchException(details: 'privado'), 'conexión'),
+        (TimeoutException('privado'), 'conexión'),
+        (const SpotifyRateLimitException(''), 'Demasiadas búsquedas'),
+      ]) {
+        when(() => search.search(any())).thenThrow(error);
+        await session.search('café');
+        expect(session.searchError, contains(message));
+      }
+      expect(session.measurementLog, contains('HTTP 502'));
+      expect(session.measurementLog, isNot(contains('privado')));
+      expect(session.measurementLog, isNot(contains('café')));
+      expect(platform.authorization, isEmpty);
     });
 
     test(
@@ -612,38 +617,38 @@ void main() {
       expect(session.remoteError, isNot(contains('detalle privado')));
     });
 
-    for (final close in [false, true]) {
-      test(
-        'ignora la búsqueda tardía tras ${close ? 'salir' : 'desconectar'}',
-        () async {
-          await session.connect();
-          final response = Completer<List<SpotifyDemoTrack>>();
-          when(() => search.search(any(), any()))
-              .thenAnswer((_) => response.future);
-          final searching = session.search('café');
-          await Future<void>.delayed(Duration.zero);
-          if (close) {
-            session.dispose();
-          } else {
-            await session.disconnect();
-          }
-          response.complete(parseSpotifySearch(_searchResponse));
-          await searching;
-          expect(session.results, isNull);
-          expect(session.measurementLog, contains('Se solicitó un token'));
-          expect(session.measurementLog, isNot(contains('token-falso')));
-          expect(session.measurementLog, isNot(contains('id-privado')));
-          if (close) {
-            session = SpotifyDemoSession(
-              clientId: '',
-              preferences: preferences,
-              search: search,
-              platform: platform,
-            );
-          }
-        },
-      );
-    }
+    test('conserva la búsqueda en curso al desconectar', () async {
+      await session.connect();
+      final response = Completer<List<SpotifyDemoTrack>>();
+      when(() => search.search(any())).thenAnswer((_) => response.future);
+      final searching = session.search('café');
+      await session.disconnect();
+      response.complete(parseSpotifySearch(_searchResponse));
+      await searching;
+      expect(session.results, hasLength(2));
+      expect(session.measurementLog, contains('Se solicitó un token'));
+      expect(session.measurementLog, isNot(contains('token-falso')));
+      expect(session.measurementLog, isNot(contains('id-privado')));
+    });
+  });
+
+  test('ignora la búsqueda tardía tras salir', () async {
+    final platform = FakeSpotifyPlatform();
+    addTearDown(platform.close);
+    final search = _MockSearch();
+    final session = SpotifyDemoSession(
+      clientId: 'id',
+      preferences: FakeSpotifyPreferences(),
+      search: search,
+      platform: platform,
+    );
+    final response = Completer<List<SpotifyDemoTrack>>();
+    when(() => search.search(any())).thenAnswer((_) => response.future);
+    final searching = session.search('café');
+    session.dispose();
+    response.complete(parseSpotifySearch(_searchResponse));
+    await searching;
+    expect(session.results, isNull);
   });
 
   test('traduce códigos nativos y no muestra detalles del SDK', () {
@@ -690,29 +695,25 @@ void main() {
     );
   });
 
-  test(
-    'realiza una búsqueda HTTPS y lee artista, duración, URI e ISRC opcional',
-    () async {
-      final search = SpotifyWebSearch(
-        MockClient((request) async {
-          expect(request.method, 'GET');
-          expect(request.url.scheme, 'https');
-          expect(request.url.host, 'api.spotify.com');
-          expect(request.url.path, '/v1/search');
-          expect(request.url.queryParameters, {
-            'q': 'café & música',
-            'type': 'track',
-            'limit': '10',
-          });
-          expect(request.headers['authorization'], 'Bearer token-falso');
-          expect(request.followRedirects, isFalse);
-          return http.Response.bytes(
-            utf8.encode(jsonEncode(_searchResponse)),
-            200,
-          );
-        }),
+  group('búsqueda con la Edge Function', () {
+    late _MockFunctions functions;
+    late SpotifyFunctionSearch search;
+    setUp(() {
+      functions = _MockFunctions();
+      final client = _MockClient();
+      when(() => client.functions).thenReturn(functions);
+      search = SpotifyFunctionSearch(client);
+    });
+
+    Future<FunctionResponse> invoke() =>
+        functions.invoke('spotify-search', body: {'q': 'café & música'});
+
+    test('envía la consulta y lee el resultado neutral', () async {
+      when(invoke).thenAnswer(
+        (_) async => const FunctionResponse(data: _searchResponse, status: 200),
       );
-      final tracks = await search.search('café & música', 'token-falso');
+      final tracks = await search.search('café & música');
+      verify(invoke).called(1);
       expect(tracks, hasLength(2));
       expect(tracks.first.title, 'Canción entrañable');
       expect(tracks.first.artist, 'Una, Dos');
@@ -725,76 +726,78 @@ void main() {
       expect(tracks.first.artwork.toString(), 'https://i.scdn.co/image/prueba');
       expect(tracks.first.isrc, 'ISRC123');
       expect(tracks.last.isrc, isNull);
-      expect(() => parseSpotifySearch({}), throwsFormatException);
-    },
-  );
+      expect(tracks.last.artwork, isNull);
+      expect(tracks.last.durationMs, isNull);
+    });
 
-  for (final quota in [true, false]) {
-    test(
-      'distingue 429 ${quota ? 'por cuota' : 'por frecuencia'} y lee Retry-After',
-      () async {
-        final search = SpotifyWebSearch(
-          MockClient(
-            (_) async => http.Response(
-              quota
-                  ? '{"error":{"reason":"QUOTA_EXCEEDED"}}'
-                  : '{"error":{"status":429}}',
-              429,
-              headers: {'Retry-After': '12'},
+    test('rechaza una respuesta inválida', () async {
+      when(
+        invoke,
+      ).thenAnswer((_) async => const FunctionResponse(data: {}, status: 200));
+      await expectLater(search.search('café & música'), throwsFormatException);
+    });
+
+    for (final retryAfter in [12, null]) {
+      test('distingue cuota y frecuencia con espera: $retryAfter', () async {
+        final wait = retryAfter == null ? null : Duration(seconds: retryAfter);
+        when(invoke).thenThrow(
+          FunctionsHttpException(
+            status: 503,
+            details: {'code': 'QUOTA_EXCEEDED', 'retryAfter': ?retryAfter},
+          ),
+        );
+        await expectLater(
+          search.search('café & música'),
+          throwsA(
+            isA<SpotifyQuotaExceededException>().having(
+              (error) => error.retryAfter,
+              'espera',
+              wait,
             ),
           ),
         );
-        final exception = quota
-            ? isA<SpotifyQuotaExceededException>()
-            : isA<SpotifyRateLimitException>();
-        await expectLater(
-          search.search('prueba', 'token-falso'),
-          throwsA(
-            isA<SpotifySearchHttpError>()
-                .having((error) => error.status, 'status', 429)
-                .having(
-                  (error) => error.error,
-                  'error de Spotify',
-                  exception.having(
-                    (e) => e.retryAfter,
-                    'espera',
-                    const Duration(seconds: 12),
-                  ),
-                ),
+        when(invoke).thenThrow(
+          FunctionsHttpException(
+            status: 429,
+            details: {'code': 'RATE_LIMITED', 'retryAfter': ?retryAfter},
           ),
         );
-      },
-    );
-  }
-
-  test(
-    'vuelve a pedir el token una vez tras 401 y reutiliza el nuevo',
-    () async {
-      final platform = FakeSpotifyPlatform();
-      final search = _MockSearch();
-      final session = SpotifyDemoSession(
-        clientId: 'id',
-        preferences: FakeSpotifyPreferences(),
-        search: search,
-        platform: platform,
-      );
-      addTearDown(() async {
-        session.dispose();
-        await platform.close();
+        await expectLater(
+          search.search('café & música'),
+          throwsA(
+            isA<SpotifyRateLimitException>().having(
+              (error) => error.retryAfter,
+              'espera',
+              wait,
+            ),
+          ),
+        );
       });
-      when(() => search.search('café', 'token-falso'))
-          .thenThrow(const SpotifySearchUnauthorized());
-      when(() => search.search('café', 'token-falso-renovado'))
-          .thenAnswer((_) async => parseSpotifySearch(_searchResponse));
+    }
 
-      await session.search('café');
-      await session.search('café');
-      expect(platform.tokenRequests, 2);
-      expect(session.results?.first.uri, uriA);
-      verify(() => search.search('café', 'token-falso')).called(1);
-      verify(() => search.search('café', 'token-falso-renovado')).called(2);
-    },
-  );
+    test('conserva los fallos de red y los errores generales', () async {
+      for (final error in const [
+        FunctionsFetchException(),
+        FunctionsHttpException(
+          status: 502,
+          details: {'code': 'UPSTREAM_ERROR'},
+        ),
+      ]) {
+        when(invoke).thenThrow(error);
+        await expectLater(search.search('café & música'), throwsA(same(error)));
+      }
+    });
+
+    testWidgets('vence si la función no responde', (tester) async {
+      when(invoke).thenAnswer((_) => Completer<FunctionResponse>().future);
+      final result = expectLater(
+        search.search('café & música'),
+        throwsA(isA<TimeoutException>()),
+      );
+      await tester.pump(const Duration(seconds: 20));
+      await result;
+    });
+  });
 
   test('bloquea nuevas búsquedas durante Retry-After', () async {
     final platform = FakeSpotifyPlatform();
@@ -811,7 +814,7 @@ void main() {
       session.dispose();
       await platform.close();
     });
-    when(() => search.search(any(), any())).thenThrow(
+    when(() => search.search(any())).thenThrow(
       const SpotifyQuotaExceededException(
         '',
         retryAfter: Duration(seconds: 12),
@@ -821,41 +824,15 @@ void main() {
     expect(session.searchError, contains('Espera 12 s'));
     expect(
       session.measurementLog,
-      contains('HTTP 429 · QUOTA_EXCEEDED · Retry-After: 12000 ms'),
+      contains('QUOTA_EXCEEDED · Retry-After: 12000 ms'),
     );
-    expect(session.measurementLog, isNot(contains('token-falso')));
+    expect(platform.authorization, isEmpty);
     await session.search('café');
     now = const Duration(seconds: 11, milliseconds: 999);
     await session.search('café');
-    verify(() => search.search('café', 'token-falso')).called(1);
+    verify(() => search.search('café')).called(1);
     now = const Duration(seconds: 12);
     await session.search('café');
-    verify(() => search.search('café', 'token-falso')).called(1);
-  });
-
-  test('solicita otro token después de una hora', () async {
-    final platform = FakeSpotifyPlatform();
-    var now = Duration.zero;
-    final search = _MockSearch();
-    final session = SpotifyDemoSession(
-      clientId: 'id',
-      preferences: FakeSpotifyPreferences(),
-      search: search,
-      platform: platform,
-      now: () => now,
-    );
-    addTearDown(() async {
-      session.dispose();
-      await platform.close();
-    });
-    when(() => search.search(any(), any())).thenAnswer((_) async => []);
-    await session.search('café');
-    now = const Duration(minutes: 59);
-    await session.search('música');
-    now = const Duration(hours: 1);
-    await session.search('otra');
-    verify(() => search.search('café', 'token-falso')).called(1);
-    verify(() => search.search('música', 'token-falso')).called(1);
-    verify(() => search.search('otra', 'token-falso-renovado')).called(1);
+    verify(() => search.search('café')).called(1);
   });
 }

@@ -107,19 +107,14 @@ void main() {
       expect(platform.authorization, ['conectar', 'conectar']);
       expect(platform.tokenRequests, 0);
 
-      when(() => search.search('café', 'token-falso'))
-          .thenAnswer((_) async => []);
+      when(() => search.search('café')).thenAnswer((_) async => []);
       await tester.enterText(
         find.widgetWithText(TextField, 'Canción o artista'),
         'café',
       );
       await _tap(tester, 'Buscar');
-      expect(platform.authorization, [
-        'conectar',
-        'conectar',
-        ('token', 'app-remote-control'),
-      ]);
-      verify(() => search.search('café', 'token-falso')).called(1);
+      expect(platform.authorization, ['conectar', 'conectar']);
+      verify(() => search.search('café')).called(1);
     },
   );
 
@@ -146,7 +141,7 @@ void main() {
     tester.view.physicalSize = const Size(1000, 1600);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    when(() => search.search('café', 'token-falso')).thenAnswer(
+    when(() => search.search('café')).thenAnswer(
       (_) async => const [
         SpotifyDemoTrack(
           uri: uriA,
@@ -267,7 +262,7 @@ void main() {
       uriB,
       'disconnect',
     ]);
-    verify(() => search.search('café', 'token-falso')).called(1);
+    verify(() => search.search('café')).called(1);
   });
 
   testWidgets('una orden sin confirmar vence y se puede copiar el registro', (

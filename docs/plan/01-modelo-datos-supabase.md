@@ -192,6 +192,32 @@ La lógica compartida con `leave_jam` vive en una función interna `_remove_memb
 - `title` y `artist`: se decodifican las entidades HTML. `artist` = `snippet.channelTitle`, sin el sufijo " - Topic".
 - `videoEmbeddable=true` reduce los errores 101/150 del player.
 
+## Edge Function `spotify-search`
+
+Implementada en [F0.7](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android) y desplegada en el proyecto cloud el 2026-12-29. Falta probarla desde la app en el teléfono.
+
+- `POST /functions/v1/spotify-search` con body `{ "q": "..." }`. La función recorta `q`, colapsa los espacios y exige entre 2 y 100 caracteres. El cuerpo admite hasta 4 KB.
+- **Acceso temporal hasta [F1.1](11-etapa-1-cuenta-y-jam.md):** `verify_jwt = false` solo en esta función, porque la app aún no tiene sesión y la clave publishable no es un JWT. La función compara la cabecera `apikey` con los valores del objeto JSON `SUPABASE_PUBLISHABLE_KEYS`. Esa clave viaja en la app, así que no identifica a un usuario ni impide el abuso de la cuota. El usuario aceptó ese riesgo de forma temporal, hasta que F1.1 exija la sesión ([R17](90-riesgos-y-decisiones-abiertas.md#riesgos)). [Variables de las funciones](https://supabase.com/docs/guides/functions/secrets)
+- `SPOTIFY_CLIENT_ID` y `SPOTIFY_CLIENT_SECRET` viven en los secrets de Supabase. El token de Client Credentials se guarda solo en la memoria de cada instancia, hasta un minuto antes de caducar, y las peticiones simultáneas comparten su solicitud. Ante un `401` de la búsqueda se renueva una sola vez.
+- Llama a `GET /v1/search` con `type=track`, `limit=10` y `market=CO`. Cada llamada a Spotify vence a los 5 s.
+- **Sin caché:** los resultados no se guardan en `search_cache` ni en otra tabla, porque las condiciones de Spotify restringen almacenar su contenido. [Condiciones para desarrolladores](https://developer.spotify.com/terms)
+- Responde `200` con una lista de `{providerRefs,title,artist,imageUrl,durationMs}`. La referencia es `{"spotify":{"id":"…","uri":"spotify:track:…","durationMs":123000,"isrc":"…"}}`. `isrc` se omite si Spotify no lo entrega. `imageUrl` y las duraciones usan `null` cuando faltan. `add_queue_item` aún no acepta esta referencia.
+
+| Caso | Respuesta |
+|---|---|
+| Consulta inválida o cuerpo de más de 4 KB | `400 BAD_QUERY` |
+| `apikey` ausente o incorrecta | `401 UNAUTHORIZED` |
+| Clave que Supabase no reconoce | `401` con cuerpo `{message, hint}`, distinto de este contrato. Parece responder el gateway antes de llegar a la función |
+| Otro método | `405 METHOD_NOT_ALLOWED` |
+| `429` de Spotify con `reason: QUOTA_EXCEEDED` | `503 QUOTA_EXCEEDED` |
+| Otro `429` de Spotify | `429 RATE_LIMITED` |
+| Faltan los secrets, `SUPABASE_PUBLISHABLE_KEYS` falta o es inválida, o hay un fallo interno | `500 INTERNAL_ERROR` |
+| Otro fallo de Spotify, vencimiento, respuesta inválida o con todos sus elementos descartados | `502 UPSTREAM_ERROR` |
+
+Los errores tienen la forma `{code}`. Si Spotify informa `Retry-After` en segundos, los dos casos de `429` lo incluyen en la cabecera y como `retryAfter` en el cuerpo, porque `functions_client` no expone las cabeceras a la app. La función no reintenta un `429`. Las respuestas y los registros excluyen secretos, tokens, la consulta y el cuerpo de error de Spotify. [Límites de Spotify](https://developer.spotify.com/documentation/web-api/concepts/rate-limits)
+
+Pruebas: `node --test supabase/functions/spotify-search/handler.test.ts`, con un Node que ejecute TypeScript.
+
 ## Tests de base de datos
 
 `supabase test db` con pgTAP en `supabase/tests/`:
