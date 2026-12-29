@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:youtube_player/youtube_player.dart';
 
+import '../../../core/widgets/decimal_seconds.dart';
 import '../domain/player_demo.dart';
 import 'player_demo_session.dart';
 
@@ -43,10 +44,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _useSeconds({required bool load}) {
-    final seconds = double.tryParse(
-      _seconds.text.trim().replaceFirst(',', '.'),
-    );
-    if (seconds == null || !seconds.isFinite || (load && seconds < 0)) {
+    final seconds = parseDecimalSeconds(_seconds.text);
+    if (seconds == null || (load && seconds < 0)) {
       setState(() {
         _secondsError = load
             ? 'Ingresa un segundo inicial mayor o igual a cero.'

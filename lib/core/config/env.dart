@@ -11,6 +11,7 @@ abstract final class Env {
     'GOOGLE_WEB_CLIENT_ID',
   );
   static const inviteBaseUrl = String.fromEnvironment('INVITE_BASE_URL');
+  static const spotifyClientId = String.fromEnvironment('SPOTIFY_CLIENT_ID');
 
   static const _all = {
     'SUPABASE_URL': supabaseUrl,

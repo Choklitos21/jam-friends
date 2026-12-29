@@ -6,5 +6,16 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Debug only: allow plain HTTP to the local Supabase stack
          (reached through `adb reverse tcp:54321 tcp:54321`). -->
-    <application android:usesCleartextTraffic="true"/>
+    <application android:usesCleartextTraffic="true">
+        <activity
+            android:name="com.spotify.sdk.android.auth.browser.RedirectUriReceiverActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="ytjam-spotify" android:host="callback"/>
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

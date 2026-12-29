@@ -2,6 +2,26 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = "JitPackKotlinEvents"
+                    url = uri("https://jitpack.io")
+                }
+            }
+            filter {
+                includeVersion("com.github.stuhlmeier", "kotlin-events", "v2.0")
+            }
+        }
+    }
+    afterEvaluate {
+        repositories.withType<MavenArtifactRepository>()
+            .filter { it.url.host == "jitpack.io" }
+            .forEach {
+                it.content {
+                    includeVersion("com.github.stuhlmeier", "kotlin-events", "v2.0")
+                }
+            }
     }
 }
 

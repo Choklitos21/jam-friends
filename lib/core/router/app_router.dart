@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/player/presentation/player_screen.dart';
+import '../../features/spotify/presentation/spotify_screen.dart';
 import '../supabase/backend_health.dart';
 import '../widgets/placeholder_screen.dart';
 
@@ -14,6 +15,7 @@ abstract final class Routes {
   static const create = '/create';
   static const join = '/join';
   static const devPlayer = '/dev/player';
+  static const devSpotify = '/dev/spotify';
 
   static String jam(String id) => '/jam/$id';
   static String invite(String id) => '/jam/$id/invite';
@@ -46,6 +48,8 @@ GoRouter appRouter(Ref ref) {
             'Link /j/ABC123': () => context.push(Routes.inviteLink('ABC123')),
             if (kDebugMode)
               'Prueba del reproductor': () => context.push(Routes.devPlayer),
+            if (kDebugMode)
+              'Prueba de Spotify': () => context.push(Routes.devSpotify),
           },
           footer: kDebugMode ? const BackendHealthIndicator() : null,
         ),
@@ -54,6 +58,11 @@ GoRouter appRouter(Ref ref) {
         GoRoute(
           path: Routes.devPlayer,
           builder: (context, state) => const PlayerScreen(),
+        ),
+      if (kDebugMode)
+        GoRoute(
+          path: Routes.devSpotify,
+          builder: (context, state) => const SpotifyScreen(),
         ),
       GoRoute(
         path: Routes.create,

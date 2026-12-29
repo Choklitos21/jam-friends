@@ -2,5 +2,6 @@
   "SUPABASE_URL": "https://your-project-ref.supabase.co",
   "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_your-key",
   "GOOGLE_WEB_CLIENT_ID": "000000000000-example.apps.googleusercontent.com",
-  "INVITE_BASE_URL": "https://your-project.pages.dev"
+  "INVITE_BASE_URL": "https://your-project.pages.dev",
+  "SPOTIFY_CLIENT_ID": "spotify-client-id-example"
 }
