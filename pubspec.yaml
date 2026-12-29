@@ -38,6 +38,7 @@ dependencies:
   riverpod_annotation: ^4.0.7
   go_router: ^18.0.2
   supabase_flutter: ^2.17.2
+  material_ui: ^1.2.0
 
 dev_dependencies:
   flutter_test:
