@@ -6,8 +6,8 @@
 
 | # | Riesgo | Impacto | Mitigación | Estado |
 |---|---|---|---|---|
-| R1 | El player embebido no reproduce en segundo plano ni con la pantalla bloqueada (en especial en iOS) | Alto: la app debe quedar abierta | PoC F0.4/FI.4; por defecto la app requiere primer plano + wakelock; comunicarlo en la UI | Abierto |
-| R2 | El WebView no usa la sesión de YouTube Premium (anuncios, cortes) | Medio | Validar en F0.4; Premium queda como requisito informativo; no prometer "sin anuncios" | Abierto |
+| R1 | Las políticas de la API de YouTube prohíben reproducir en segundo plano y separar el audio del vídeo. [Guía de políticas](https://developers.google.com/youtube/terms/developer-policies-guide), [Políticas de la API](https://developers.google.com/youtube/terms/developer-policies) | Alto: requiere el reproductor visible en primer plano | Comprobar que la reproducción se detiene al perder visibilidad en F0.4/FI.4 y comunicar el requisito en la UI | Abierto |
+| R2 | El reproductor incrustado del MVP podría no usar la sesión del participante ni aplicar las ventajas de Premium | Medio | Verificar la sesión y el comportamiento con anuncios en [F0.4](10-etapa-0-setup-y-poc.md#f04--validación-del-poc-en-un-dispositivo-real-con-premium) | Abierto |
 | R3 | Cuota de YouTube: 10.000 unidades/día ≈ 100 búsquedas nuevas por día | Alto con muchos usuarios | Cache compartida de 24 h, debounce, `videoEmbeddable`, tope por usuario; pedir extensión (requiere auditoría, gratis) si el uso crece | Abierto |
 | R4 | Autoplay bloqueado al cambiar de canción o en el join-in-progress | Medio | CTA "Tocar para sincronizar"; validar en F0.4 | Abierto |
 | R5 | Latencia u orden de Realtime insuficientes | Medio | Versionado + refetch; alternativa `broadcast_changes`; si nada alcanza, reconsiderar el backend dedicado (ADR-01) | Abierto |
@@ -19,7 +19,7 @@
 | R11 | Consent de Google en modo Testing: máximo 100 usuarios de prueba | Bajo en el MVP | Agregar los testers a mano; pasar a producción (scopes básicos, sin verificación) cuando haga falta | Abierto |
 | R12 | Tiendas con costo (Play USD 25, Apple USD 99/año) | — | Fuera del camino gratuito; F4.9 y FI.7 opcionales | Aceptado |
 | R13 | `youtube_player` es reciente y el PoC depende de `host` y eventos internos que pueden cambiar | Medio | Fijar las versiones validadas y aislar la integración detrás de `PlayerPort` en F3.5 | Abierto |
-| R14 | Las políticas y los costos de los proveedores pueden impedir una JAM multiservicio centrada en audio | Alto para la evolución del producto | Resolver la [dirección de producto](#dirección-de-producto-2026-12-29-pendiente-de-decisión) antes de ampliar el MVP y mantener `PlayerPort` neutral | Abierto |
+| R14 | La política de Spotify puede impedir las salas con varios proveedores | Alto para las salas mixtas | Esperar la [confirmación escrita de Spotify](#dirección-de-producto-2026-12-29) | Abierto |
 
 ## Decisiones abiertas del spec (§16) — decisión aplicada
 
@@ -39,25 +39,25 @@
 | Una JAM activa por usuario a la vez | Simplifica la UI y la sesión; el spec no pide múltiples |
 | Agregar con la cola terminada **no** reproduce solo | Evita problemas de autoplay y sorpresas |
 | Sin dominio propio (`*.pages.dev`) | Costo cero |
-| Solo reproducción en primer plano (por defecto) | Pendiente de F0.4 |
 | Sustituir `youtube_player_iframe` por `youtube_player` 4.0.3 en F0.3 | El paquete anterior quedó sin mantenimiento y el autor designó a `youtube_player` como su sucesor. [Guía de migración](https://pub.dev/packages/youtube_player/versions/4.0.3) |
 
-## Dirección de producto (2026-12-29, pendiente de decisión)
+## Dirección de producto (2026-12-29)
 
-El usuario confirmó que la app es solo de música. Cada participante usa su propia cuenta y suscripción de pago a Spotify o YouTube Music, con el mismo proveedor que los demás o uno distinto. La app ofrece una interfaz común, busca canciones disponibles en todos los proveedores de la sala y coordina su reproducción sincronizada en el proveedor de cada participante.
+El objetivo es escuchar música sincronizada con la cuenta y suscripción propias de cada participante. El acceso a esa cuenta y sus ventajas en el reproductor incrustado de YouTube del MVP sigue por comprobar según [R2](#riesgos). El orden de proveedores está decidido en [ADR-08](00-arquitectura.md#adr-08--una-canción-con-una-referencia-por-proveedor). Queda pendiente la confirmación escrita de Spotify para salas mixtas. La sección III de la política publicada para el 7 de enero de 2027 restringe la integración con streams o contenido de otro servicio. Nuestra interpretación es que la cláusula puede cubrir una sala mixta aunque cada participante reproduzca desde su propia cuenta. [Spotify Developer Policy](https://developer.spotify.com/policy)
 
 Se descarta Apple Music porque no se pagará el Apple Developer Program.
 
-| Servicio | Qué limita | Fuente oficial |
-|---|---|---|
-| YouTube y YouTube Music | Al usar la API de YouTube, se prohíbe separar el audio del vídeo, reproducir en segundo plano y ocultar o bloquear funciones del reproductor. El vídeo del reproductor oficial debe quedar visible. No encontramos una API oficial pública de YouTube Music para buscar en el catálogo y reproducir. Queda por comprobar en [F0.4](10-etapa-0-setup-y-poc.md#f04--validación-del-poc-en-un-dispositivo-real-con-premium) si el reproductor incrustado aplica las ventajas de Premium. | [Guía de políticas](https://developers.google.com/youtube/terms/developer-policies-guide), [Políticas de la API](https://developers.google.com/youtube/terms/developer-policies), [Catálogo de APIs](https://developers.google.com/youtube/apis) |
-| Spotify | La política publicada entra en vigor el 7 de enero de 2027. La sección III prohíbe crear productos «integrated with streams or any other content from another service». Reproducir desde cada cuenta evita el caso de una sola fuente para varios oyentes. Nuestra interpretación es que la cláusula de integración probablemente sigue afectando a una sala que combine Spotify y YouTube. Hace falta confirmación escrita de Spotify. La sección IV reserva el streaming de música a Premium y al uso no comercial. En la Web API, Personal admite al propietario, que necesita Premium, y hasta cinco usuarios añadidos manualmente. Business exige una empresa registrada, verificación y aprobación. El SDK de Android está en beta y controla la app de Spotify instalada. | [Política, secciones III y IV](https://developer.spotify.com/policy), [Niveles de acceso](https://developer.spotify.com/documentation/web-api/concepts/access-tiers), [SDK de Android](https://developer.spotify.com/documentation/android) |
+La integración usa la API pública y el reproductor oficial de YouTube. No encontramos una API oficial pública de YouTube Music para buscar en su catálogo y reproducir. [Catálogo de APIs de YouTube](https://developers.google.com/youtube/apis)
 
-**Emparejamiento.** Spotify restauró `external_ids` en marzo de 2026. El campo puede incluir el ISRC y la referencia de `Get Track` para Personal lo marca como obsoleto. Sin un equivalente confirmado en la API pública de YouTube, habría que emparejar por título, artista y duración, con riesgo de confundir versiones, directos y remixes. [Cambios de marzo de 2026](https://developer.spotify.com/documentation/web-api/references/changes/march-2026), [Get Track](https://developer.spotify.com/personal/documentation/web-api/reference/get-track), [Recurso de vídeos de YouTube](https://developers.google.com/youtube/data/reference/rest/v3/videos)
+## PoC de Spotify (después del MVP)
 
-**Diseño.** La cola y el estado compartido deberían resolver una canción con una referencia por proveedor. Hoy [`playback_state`](01-modelo-datos-supabase.md#playback_state) apunta a [`queue_items`](01-modelo-datos-supabase.md#queue_items), que guarda `youtube_video_id`. El [historial](01-modelo-datos-supabase.md#playback_history) copia ese ID y [`add_queue_item`](01-modelo-datos-supabase.md#funciones-rpc) recibe `p_video_id`. La [sincronización del estado](02-sincronizacion.md#aplicar-el-estado-remoto-playbacksynccontroller) y la [entrada a mitad de canción](02-sincronizacion.md#join-in-progress) cargan por `videoId`. La [búsqueda de F2.2](12-etapa-2-cola.md#f22--edge-function-youtube-search), que hoy devuelve `videoId`, y [`PlayerPort` (F3.3)](13-etapa-3-reproduccion.md#f33--playbacksynccontroller) deben ser neutrales respecto al proveedor.
+**Objetivo.** Evaluar la reproducción sincronizada en dos Android, cada uno con su cuenta Premium, en una sala solo de Spotify y de uso no comercial.
 
-Queda _pendiente_ decidir el orden de los proveedores y cómo proceder ante la restricción de Spotify. El alcance del MVP se mantiene hasta resolverlo.
+- Validar la autenticación y el control de la app de Spotify instalada con App Remote (SDK Android en beta). Medir la precisión del seek y de la posición reportada al controlador. [SDK de Android](https://developer.spotify.com/documentation/android)
+- Verificar el acceso de la Web API en Personal, que admite al propietario Premium y hasta cinco usuarios añadidos manualmente. Business requiere una empresa registrada, verificación y aprobación. [Niveles de acceso](https://developer.spotify.com/documentation/web-api/concepts/access-tiers)
+- Comprobar si Personal devuelve `external_ids.isrc`, que `Get Track` documenta dentro de un campo marcado como obsoleto. Evaluar `jam_members.provider` y ensayar el emparejamiento con datos de prueba locales, por ISRC cuando exista y por título, artista y duración para distinguir versiones, directos y remixes. [Get Track](https://developer.spotify.com/personal/documentation/web-api/reference/get-track)
+
+**Criterio de salida.** Registrar si dos cuentas Premium pueden reproducir, hacer seek y mantenerse dentro del umbral de sincronización del plan, junto con los límites de acceso y metadatos observados y cualquier bloqueo reproducible.
 
 ## Resultados del PoC (llenar en F0.4 / FI.4)
 
@@ -74,5 +74,5 @@ Queda _pendiente_ decidir el orden de los proveedores y cómo proceder ante la r
 | Error 101/150 detectado | | | |
 | Batería/datos en 30 min | | | |
 
-**Decisión de segundo plano:** _pendiente_
+**Verificación de [R1](#riesgos) en dispositivo físico:** _pendiente_
 **Umbral de drift definitivo:** _pendiente_

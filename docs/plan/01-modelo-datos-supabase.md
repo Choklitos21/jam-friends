@@ -52,16 +52,18 @@ Se llena con un trigger `on auth.users insert` y se actualiza en cada login si c
 ### `queue_items`
 | Columna | Tipo | Notas |
 |---|---|---|
-| id | uuid PK | identidad del ítem (permite duplicados del mismo video, RF-10) |
+| id | uuid PK | identidad del ítem (permite duplicados de la misma canción, RF-10) |
 | jam_id | uuid → jams | |
-| youtube_video_id | text | |
-| title, artist | text | `artist` = nombre del canal si no hay otro dato |
-| image_url | text null | |
-| duration_ms | int null | |
+| provider_refs | jsonb not null | referencias de la canción por proveedor |
+| title, artist | text | metadatos comunes mostrados |
+| image_url | text null | imagen común mostrada |
+| duration_ms | int null | duración común mostrada |
 | added_by | uuid → profiles | RF-09 |
 | position | numeric not null | orden fraccional: agregar = `max+1`; mover = punto medio entre vecinos |
 | status | text check in ('queued','removed') | los ítems quitados no se borran (auditoría básica) |
 | created_at | timestamptz | |
+
+`provider_refs` tiene la forma `{"youtube":{"id":"…","durationMs":123000}}`. En el MVP, `add_queue_item` exige un objeto con `youtube` como única clave y una referencia con `id` de texto no vacío. La RPC normaliza `0` a `null` tanto en `durationMs` como en `p_duration_ms` y exige un entero positivo o `null` en ambos. Admitir la clave `spotify` se decide en su PoC. [ADR-08](00-arquitectura.md#adr-08--una-canción-con-una-referencia-por-proveedor)
 
 **Semántica de la cola.** La cola es la lista de ítems `queued` ordenada por `position`. El ítem actual es el que apunta `playback_state.current_queue_item_id`. Los ítems con `position` menor que el actual ya sonaron y se muestran atenuados; los de `position` mayor son los próximos. Ir a *siguiente* toma el primer ítem con position mayor que la del actual, e ir a *anterior* el último con position menor. Si se quita el ítem actual, se avanza al siguiente.
 
@@ -85,16 +87,21 @@ Si las posiciones fraccionales se acercan demasiado (diferencia menor a 1e-9), l
 | id | uuid PK | |
 | jam_id | uuid → jams | |
 | queue_item_id | uuid → queue_items | |
-| youtube_video_id, title, artist, image_url | copia de los metadatos | |
-| started_at | timestamptz | cuando el ítem pasa a ser el actual y está sonando |
+| provider_refs | jsonb not null | copia de las referencias del ítem |
+| title, artist, image_url | copia de los metadatos | |
+| duration_ms | int null | copia de la duración común del ítem |
+| started_at | timestamptz | al iniciar la reproducción de esa selección |
 | ended_at | timestamptz null | al cambiar de ítem |
 
 ### `search_cache`
 | Columna | Tipo | Notas |
 |---|---|---|
-| query_norm | text PK | minúsculas, trim, espacios colapsados |
-| results | jsonb | lista de `{videoId,title,artist,imageUrl,durationMs}` |
+| provider | text, parte de la PK | `youtube` en el MVP |
+| query_norm | text, parte de la PK | minúsculas, trim, espacios colapsados |
+| results | jsonb | lista de `{providerRefs,title,artist,imageUrl,durationMs}` |
 | fetched_at | timestamptz | TTL de 24 h: los catálogos cambian poco y la cuota es escasa |
+
+Clave primaria `(provider, query_norm)`. Cada resultado entrega los metadatos comunes y `providerRefs` con la misma estructura JSON que recibe `p_provider_refs` en `add_queue_item`.
 
 ### `search_usage` (rate-limit)
 | Columna | Tipo | Notas |
@@ -107,13 +114,17 @@ Si las posiciones fraccionales se acercan demasiado (diferencia menor a 1e-9), l
 
 - Todas las tablas tienen RLS habilitado.
 - `profiles`: `select` para usuarios autenticados sobre perfiles que comparten una JAM activa con ellos, y sobre el propio.
-- `jams`, `jam_members`, `queue_items`, `playback_state`, `playback_history`: `select` solo si existe una membresía activa del usuario en esa `jam_id`. Conviene una función auxiliar `is_active_member(jam_id)` (`security definer`, `stable`).
+- `jams`, `jam_members`, `queue_items`, `playback_state`, `playback_history`: `select` para `authenticated` solo si `private.is_active_member(jam_id)` confirma una membresía activa de `auth.uid()`.
 - **Ninguna** política de `insert`, `update` ni `delete` para `authenticated`. Todo pasa por RPC.
 - `search_cache` y `search_usage`: sin acceso desde el cliente; solo la Edge Function con el service role.
 
 ## Funciones RPC
 
-Todas son `security definer`, con `set search_path = public` y `grant execute … to authenticated`. Devuelven el estado relevante para evitar un fetch adicional. Los errores usan códigos legibles (`raise exception 'JAM_NOT_FOUND'`, `NOT_MEMBER`, `STALE_STATE`, `INVALID_CODE`…).
+Las RPC de la JAM son `security definer` con `set search_path = public`. PostgreSQL concede `EXECUTE` a `PUBLIC` por defecto. En la misma transacción de creación, aplicar `revoke execute … from public, anon` antes de `grant execute … to authenticated` para cada firma. Ubicar las funciones internas de las RPC y del cron, como `_remove_member`, en un esquema fuera de la API, llamarlas con el esquema explícito y revocar `EXECUTE` de `public, anon, authenticated`. [Privilegios en PostgreSQL](https://www.postgresql.org/docs/current/ddl-priv.html)
+
+`private.is_active_member(jam_id)` vive en el esquema `private`, fuera de la API. Es `security definer`, `stable`, con `set search_path = ''` y nombres calificados en el cuerpo. Revocar `EXECUTE` a `PUBLIC` y `anon` y conceder a `authenticated` `EXECUTE` sobre esta función y `USAGE` sobre el esquema. RLS evalúa la llamada con el rol de quien consulta. La concesión se limita a la auxiliar de RLS. `_remove_member` mantiene sus revocaciones. [Evaluación de políticas en PostgreSQL](https://www.postgresql.org/docs/current/sql-createpolicy.html#SQL-CREATEPOLICY-NOTES)
+
+Las RPC devuelven el estado relevante para evitar un fetch adicional. Los errores usan códigos legibles (`JAM_NOT_FOUND`, `NOT_MEMBER`, `STALE_STATE`, `INVALID_CODE`…). `server_now()` se ejecuta con los permisos del invocador y conserva su permiso explícito para `anon` y `authenticated` porque se usa para comprobar la conexión antes del login.
 
 | RPC | Efecto | Feature |
 |---|---|---|
@@ -123,7 +134,7 @@ Todas son `security definer`, con `set search_path = public` y `grant execute �
 | `leave_jam(p_jam_id uuid)` | Marca `left_at`. Si era host, lo transfiere al miembro activo más antiguo. Si era principal, pone `primary_device_member_id = null`. Si no quedan miembros, `status='closed'` y `is_playing=false` | F1.3 / F4.1 / F4.2 |
 | `heartbeat(p_jam_id uuid)` | `last_seen_at = now()` | F1.9 |
 | `set_listen_mode(p_jam_id, p_mode)` | Cambia el modo del miembro | F3.6 |
-| `add_queue_item(p_jam_id, p_video_id, p_title, p_artist, p_image_url, p_duration_ms) → queue_items` | Inserta al final. Si no hay ítem actual, lo selecciona sin reproducir (`is_playing=false`) | F2.1 |
+| `add_queue_item(p_jam_id, p_provider_refs jsonb, p_title, p_artist, p_image_url, p_duration_ms) → queue_items` | Valida las referencias según [`queue_items`](#queue_items) e inserta al final. Si no hay ítem actual, lo selecciona sin reproducir (`is_playing=false`) | F2.1 |
 | `remove_queue_item(p_item_id)` | `status='removed'`; si era el actual, avanza al siguiente | F2.1 |
 | `move_queue_item(p_item_id, p_after_item_id uuid null)` | Lo reubica justo después de `p_after_item_id` (null = al principio) | F2.1 |
 | `playback_play(p_jam_id, p_expected_version)` | `is_playing=true`, `reference_time=now()` (conserva `position_ms`) | F3.1 |
@@ -134,11 +145,11 @@ Todas son `security definer`, con `set search_path = public` y `grant execute �
 | `advance_if_current(p_jam_id, p_expected_item_id)` | Solo avanza si el actual sigue siendo `p_expected_item_id` (idempotente ante múltiples reportes de *ended*). Si no hay siguiente, `is_playing=false` y el actual queda en null | F3.8 |
 | `set_primary_device(p_jam_id, p_member_id)` | Cambia el dispositivo principal (cualquier miembro puede ofrecerse o el host asignarlo) | F3.6 |
 | `transfer_host(p_jam_id, p_user_id)` | Solo el host actual | F4.1 |
-| `server_now() → timestamptz` | Para calcular el offset de reloj | F3.1 |
+| `server_now() → timestamptz` | Reloj del servidor para el chequeo de conexión y el cálculo del offset | F0.5, F3.2 |
 
 **Control optimista.** Las RPC de play/pause/seek reciben `p_expected_version`. Si no coincide con `state_version`, **se aplican igual** cuando la intención es inequívoca (play y pause son idempotentes); en seek lanzan `STALE_STATE` y el cliente refresca. Así se evitan pausas "fantasma" por carreras sin frustrar a los usuarios.
 
-**Historial dentro de las RPC.** Cada vez que cambia `current_queue_item_id`, la misma transacción cierra la entrada abierta de `playback_history` (`ended_at=now()`) y, si el nuevo ítem empieza a sonar, abre otra (F4.3).
+**Historial dentro de las RPC.** Al cambiar o vaciar `current_queue_item_id`, cerrar la entrada abierta en la misma transacción. Abrir una entrada la primera vez que esa selección queda con `is_playing=true`, sea al seleccionar el ítem en reproducción o al llamar `playback_play` después de seleccionarlo en pausa. La entrada copia `provider_refs` y los metadatos comunes, incluido `duration_ms`, y permanece abierta al pausar y reanudar. [F4.3](14-etapa-4-cierre-mvp.md#f43--historial)
 
 ## Cron (`pg_cron`, incluido en el plan gratuito)
 
@@ -169,14 +180,14 @@ La lógica compartida con `leave_jam` vive en una función interna `_remove_memb
 
 ## Edge Function `youtube-search`
 
-- `POST /functions/v1/youtube-search` con body `{ "q": "..." }`. Requiere el JWT del usuario (verificación por defecto de Supabase).
+- `POST /functions/v1/youtube-search` con body `{ "q": "..." }`. Busca exclusivamente en YouTube. Requiere el JWT del usuario (verificación por defecto de Supabase).
 - Flujo:
   1. Normaliza `q` y exige al menos 2 caracteres.
-  2. Si hay un hit en `search_cache` dentro del TTL, lo devuelve.
+  2. Si hay un hit para `('youtube', query_norm)` en `search_cache` dentro del TTL, lo devuelve.
   3. Revisa `search_usage` del usuario. Si superó el tope, responde `429 {code:"USER_LIMIT"}`.
   4. Llama `search.list` con `part=snippet&type=video&videoEmbeddable=true&videoCategoryId=10&maxResults=10&q=…&key=$YOUTUBE_API_KEY` (100 unidades).
-  5. Llama **una sola vez** `videos.list` con `part=contentDetails,snippet&id=<ids separados por coma>` (1 unidad) para traer las duraciones ISO 8601, que se convierten a ms.
-  6. Guarda el resultado en la cache y lo devuelve: `[{videoId,title,artist,imageUrl,durationMs}]`.
+  5. Llama **una sola vez** `videos.list` con `part=contentDetails,snippet&id=<ids separados por coma>` (1 unidad) para traer las duraciones ISO 8601. Las convierte a ms y usa `null` si la duración falta o es 0.
+  6. Mapea el ID de YouTube a `providerRefs.youtube.id` y la duración a `providerRefs.youtube.durationMs` y al metadato común. Guarda y devuelve el [resultado neutral](#search_cache).
 - Errores: si YouTube responde `403 quotaExceeded`, la función devuelve `503 {code:"QUOTA_EXCEEDED"}` y la app muestra "Búsqueda no disponible por hoy".
 - `title` y `artist`: se decodifican las entidades HTML. `artist` = `snippet.channelTitle`, sin el sufijo " - Topic".
 - `videoEmbeddable=true` reduce los errores 101/150 del player.
@@ -185,8 +196,12 @@ La lógica compartida con `leave_jam` vive en una función interna `_remove_memb
 
 `supabase test db` con pgTAP en `supabase/tests/`:
 - Las RLS impiden leer JAMs ajenas y cualquier escritura directa.
+- pgTAP comprueba con `has_function_privilege` que `anon` carece de `EXECUTE` en las RPC de la JAM, que `authenticated` puede ejecutar las RPC expuestas, que ambos carecen de permiso para `_remove_member` y que `server_now()` sigue disponible para ambos.
+- pgTAP comprueba `EXECUTE` de `private.is_active_member` y `USAGE` del esquema para `authenticated`, y su ausencia para `anon`. Ejecuta lecturas bajo RLS como miembro activo y como usuario autenticado ajeno a la JAM.
 - `create_jam` genera un código válido y único; `join_jam` rechaza JAMs cerradas.
 - `leave_jam` del host lo transfiere; el último en salir cierra la JAM.
 - La cola agrega al final, admite duplicados, `move_queue_item` reordena y renumera.
+- pgTAP comprueba que `add_queue_item` acepta `youtube`, normaliza ambas duraciones de 0 a `null` y rechaza objetos vacíos, referencias mal formadas y claves adicionales, incluidos objetos con solo `spotify` o con ambas claves. Un rechazo deja intactas la cola y su versión.
+- pgTAP comprueba que seleccionar en pausa deja el historial vacío, el primer `playback_play` guarda una entrada con las referencias y la duración del ítem, y pausar y reanudar conserva esa entrada. Cambiar de ítem la cierra. También cubre la selección de un ítem que empieza a sonar de inmediato.
 - `advance_if_current` es idempotente.
 - La función del cron expulsa a los miembros inactivos.

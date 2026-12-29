@@ -34,6 +34,7 @@ Formato de cada feature: **Objetivo**, **RF** (requisitos funcionales del spec),
 
 - **Backend:** Supabase en el plan gratuito (Auth + Postgres + Realtime + Edge Functions + pg_cron). No hay servidor FastAPI propio. Ver ADR-01.
 - **Cliente:** Flutter, con Riverpod, go_router y `supabase_flutter`.
+- **Reproducción:** YouTube en el MVP, con una canción y una referencia por proveedor según [ADR-08](00-arquitectura.md#adr-08--una-canción-con-una-referencia-por-proveedor). El [PoC de Spotify](90-riesgos-y-decisiones-abiertas.md#poc-de-spotify-después-del-mvp) va después del MVP.
 - **Plataformas:** Android primero. iOS queda diferido hasta tener Mac o CI macOS.
 - **Costo:** **cero**, salvo YouTube Music Premium. Las tiendas (Play USD 25 y Apple USD 99/año) son opcionales `💲`. Ver ADR-07.
 

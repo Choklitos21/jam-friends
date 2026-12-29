@@ -97,17 +97,16 @@ Android 17 (API 37), WebView 145, 2026-12-29.
 
 **Tareas** (en un Android físico, con la sesión de YouTube Premium iniciada en el dispositivo y probando también sin ella)
 - [ ] ¿El autoplay funciona después del primer toque? ¿Y al cambiar de canción automáticamente?
-- [ ] ¿`loadVideoById` con `startSeconds` arranca solo o requiere un toque?
-- [ ] ¿Qué pasa con la pantalla bloqueada? ¿Sigue el audio?
-- [ ] ¿Qué pasa en segundo plano (otra app abierta)?
+- [ ] ¿Cargar desde `startSeconds` arranca solo o requiere un toque?
+- [ ] Verificar el cumplimiento de [R1](90-riesgos-y-decisiones-abiertas.md#riesgos) al bloquear la pantalla y al cambiar de app.
 - [ ] ¿Aparecen anuncios? ¿El WebView reconoce la sesión Premium? Se espera que **no** comparta la sesión con la app oficial.
 - [ ] Latencia típica entre `seekTo` y el audio efectivo (para fijar el umbral de drift).
 - [ ] Consumo de batería o datos aproximado en 30 min.
 - [ ] Anotar los resultados en [90-riesgos-y-decisiones-abiertas.md](90-riesgos-y-decisiones-abiertas.md) § Resultados del PoC.
-- [ ] **Decisión documentada:** ¿el MVP promete reproducción en segundo plano? Por defecto: **no**, la app debe quedar en primer plano con la pantalla encendida (se agrega un wakelock en F3.5 si hace falta: `wakelock_plus`, gratis).
+- [ ] Registrar si hace falta mantener la pantalla encendida durante la reproducción en primer plano para F3.5.
 
 **Criterios de aceptación**
-- [ ] La tabla de resultados del PoC está completa y la decisión de segundo plano está escrita.
+- [ ] La tabla de resultados del PoC está completa e incluye la verificación de [R1](90-riesgos-y-decisiones-abiertas.md#riesgos).
 - [ ] Umbral de drift inicial confirmado o ajustado en [02-sincronizacion.md](02-sincronizacion.md).
 
 ---

@@ -44,14 +44,15 @@ El plan asume **A** ahora, **B** si aparece un Mac y **C** solo si se decide pag
 - [ ] `NSCameraUsageDescription` (escáner de QR).
 - [ ] `CFBundleURLTypes` con el scheme `ytjam` (deep link gratis, FI.5).
 - [ ] `LSApplicationQueriesSchemes` si hace falta para compartir.
-- [ ] Revisar `UIBackgroundModes` según la decisión de segundo plano de F0.4/FI.4 (por defecto, ninguno).
+- [ ] Revisar que `UIBackgroundModes` respete [R1](90-riesgos-y-decisiones-abiertas.md#riesgos).
 
 ## FI.4 · PoC del player en WKWebView
 
 **Depende de:** F0.3, FI.1
 
 - [ ] Repetir todas las pruebas de F0.3 y F0.4 en iOS (primero en simulador; en un dispositivo real con la ruta B o C).
-- [ ] Especialmente: autoplay (iOS es más restrictivo, `allowsInlineMediaPlayback` y reproducción inline), pantalla bloqueada y segundo plano.
+- [ ] Validar el adaptador de YouTube detrás del mismo [`PlayerPort`](13-etapa-3-reproduccion.md#f33--playbacksynccontroller) y su carga a partir de las referencias de la cola.
+- [ ] Verificar autoplay (`allowsInlineMediaPlayback` y reproducción inline) y comprobar [R1](90-riesgos-y-decisiones-abiertas.md#riesgos) al bloquear la pantalla y al cambiar de app.
 - [ ] Si se prueba una distribución por TestFlight o App Store, verificar la reproducción en un iPhone físico. Hay un reporte de pantalla negra con `youtube_player` 4.0.3 en esos builds. [Issue #1192](https://github.com/sarbagyastha/youtube_player_flutter/issues/1192)
 - [ ] Registrar los resultados en [90](90-riesgos-y-decisiones-abiertas.md) y ajustar [02](02-sincronizacion.md) si difiere de Android.
 
@@ -69,7 +70,7 @@ El plan asume **A** ahora, **B** si aparece un Mac y **C** solo si se decide pag
 
 **Depende de:** FI.1–FI.5
 
-- [ ] Ejecutar la matriz de 13 criterios de [F4.7](14-etapa-4-cierre-mvp.md#f47--qa-en-android-criterios-de-la-15) en iOS, incluida una JAM **mixta** con Android + iOS.
+- [ ] Ejecutar la matriz de 13 criterios de [F4.7](14-etapa-4-cierre-mvp.md#f47--qa-en-android-criterios-de-la-15) en iOS, incluida una JAM de YouTube con participantes en Android e iOS.
 
 ## FI.7 · 💲 Apple Developer: Universal Links + TestFlight (opcional, USD 99/año)
 

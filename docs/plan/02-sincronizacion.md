@@ -8,13 +8,18 @@ El servidor guarda el estado; los teléfonos **no** negocian entre sí (spec §7
 
 `playback_state` = `{ current_queue_item_id, is_playing, position_ms, reference_time, state_version }`.
 
+El ítem actual de la cola aporta los metadatos comunes y [`provider_refs`](01-modelo-datos-supabase.md#queue_items). Cada reproductor local resuelve la referencia que le corresponde.
+
 Posición esperada en un instante del servidor `t`:
 
 ```
 if is_playing:  expected = position_ms + (t - reference_time)
 else:           expected = position_ms
-expected = clamp(expected, 0, duration_ms)
+expected = max(0, expected)
+if duration_ms != null and duration_ms > 0: expected = min(expected, duration_ms)
 ```
+
+Una duración de 0 se trata como desconocida (`null`).
 
 ## Reloj del servidor (`ClockSync`)
 
@@ -38,16 +43,20 @@ El dispositivo principal por defecto es el del creador (spec §16). Se puede cam
 
 Ante cada cambio de `playback_state` recibido (o después de un refetch):
 
-1. Si cambió `current_queue_item_id`: `player.loadVideoById(videoId, startSeconds: expected/1000)`, o `cueVideoById` si `is_playing=false`.
-2. Si cambió `is_playing`: `playVideo()` o `pauseVideo()`. Antes de reanudar, `seekTo(expected)`.
-3. Si cambió `position_ms` o `reference_time` por un seek: `seekTo(expected)`.
+1. Si cambió `current_queue_item_id`, pasar al [`PlayerPort`](13-etapa-3-reproduccion.md#f33--playbacksynccontroller) el ID del ítem, sus referencias, la posición `expected` en ms y si debe iniciar la reproducción según `is_playing`. El adaptador carga la referencia de su proveedor.
+2. Si cambió `is_playing`, usar `play()` o `pause()`. Antes de reanudar, usar `seek(expected)`.
+3. Si cambió `position_ms` o `reference_time` por un seek, usar `seek(expected)`.
 4. Se registra `lastAppliedVersion = state_version`. Los eventos con una versión menor o igual se ignoran.
 
-**Corrección de drift.** Un timer cada 5 s, solo mientras `is_playing` y el player está en estado *playing*: `drift = playerPosition - expected`. Si `|drift| > umbral` (inicial: **2000 ms**, ajustable según F0.4), `seekTo(expected)`. Para no entrar en bucles, se aplica una sola corrección por ventana de 10 s.
+**Corrección de drift.** Un timer cada 5 s, solo mientras `is_playing` y el player está en estado *playing*: `drift = posición confirmada por PlayerPort - expected`. Si `|drift| > umbral` (inicial: **2000 ms**, ajustable según F0.4), `seek(expected)`. Para no entrar en bucles, se aplica una sola corrección por ventana de 10 s.
 
-**Anti-bucle.** Los eventos del player provocados por la app (`seekTo`, `play` o `pause` aplicados desde un estado remoto) se marcan como `programmatic` y **no** disparan RPC. Solo las acciones del usuario sobre los controles propios de la app llaman RPC.
+**Anti-bucle.** Los eventos del player provocados por la app (`seek`, `play` o `pause` aplicados desde un estado remoto) se marcan como `programmatic` y **no** disparan RPC. Solo las acciones del usuario sobre los controles propios de la app llaman RPC.
 
-**Buffering.** Si el player entra en *buffering* por más de 3 s, al salir se recalcula y se hace `seekTo(expected)`.
+**Buffering.** Si el player entra en *buffering* por más de 3 s, al salir se recalcula y se hace `seek(expected)`.
+
+### Referencia ausente
+
+En el MVP, la RPC exige `youtube`, así que una referencia ausente solo se contempla como caso defensivo del adaptador. Si falta la referencia del proveedor local, `PlayerPort` detiene el reproductor y descarta la carga anterior y sus eventos pendientes. El ítem queda no disponible para ese participante, que ve un aviso y sigue el estado compartido sin solicitar un avance.
 
 ## Acciones del usuario
 
@@ -63,20 +72,20 @@ Los controles de la app viven **fuera** del área del player: nunca encima (pol�
 
 ## Fin de canción
 
-- El player emite `ended` y el cliente llama `advance_if_current(jam, currentItemId)`.
+- Ante un fin o un error que admite avance, el cliente llama `advance_if_current(jam, event.queueItemId)`. Usa siempre el ID de la carga asociado al evento de `PlayerPort`.
 - Varios clientes pueden reportarlo a la vez; la RPC avanza una sola vez gracias a `p_expected_item_id`.
 - Si nadie tiene el player montado (todos en modo principal y el principal se cayó), la reproducción se detiene sola: no hay quien reporte `ended`. Se muestra el aviso "Sin dispositivo principal" (spec §16) y el progreso calculado se congela en la duración.
-- Respaldo en el servidor (opcional, F4.4): el cron detecta `is_playing` con `expected > duration_ms + 5 s` y llama al avance.
+- Respaldo en el servidor (opcional, F4.4): si `is_playing` es verdadero y la duración es conocida, el cron solicita el avance cuando la posición sin acotar cumple `position_ms + (now - reference_time) > duration_ms + 5000`, con la diferencia de tiempos expresada en ms.
 
 ## Join-in-progress
 
-Al entrar: `ClockSync` → fetch de `playback_state` + cola → si `is_playing`, `loadVideoById(videoId, startSeconds: expected)`.
+Al entrar, sincronizar `ClockSync`, leer `playback_state` y la cola y [aplicar el estado remoto](#aplicar-el-estado-remoto-playbacksynccontroller) a través de `PlayerPort`.
 
-Por las restricciones de autoplay del WebView, si el video no arranca solo, se muestra "Tocar para sincronizar": con un solo toque del usuario se hace play + seek a la posición esperada. La validación de este punto es parte de F0.4.
+Si `PlayerPort` informa que el autoplay está bloqueado para el ítem actual, se muestra "Tocar para sincronizar". Un toque inicia la reproducción y hace seek a la posición esperada. Este comportamiento del reproductor de YouTube se valida en F0.4.
 
 ## Reconexión
 
-Al recuperar el canal Realtime (o al volver del background): refetch completo (`playback_state`, cola, miembros), nuevo `ClockSync` y aplicación del estado como si fuera un join. Nunca se confía en eventos que se hayan perdido.
+Al recuperar el canal Realtime o volver del segundo plano, comprobar primero que la membresía siga activa o se pueda recuperar según [F1.9](11-etapa-1-cuenta-y-jam.md#f19--pantalla-jam-esqueleto--participantes-en-tiempo-real). Con la membresía activa, refrescar `playback_state`, cola y miembros, renovar `ClockSync` y aplicar el estado como al entrar en la JAM.
 
 ## Parámetros ajustables (se fijan tras el PoC)
 

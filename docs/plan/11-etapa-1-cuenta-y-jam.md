@@ -49,17 +49,19 @@
 **RF:** RF-03, RF-17 (base), RF-18, RF-20 · **Depende de:** F1.2
 
 **Tareas**
-- [ ] Migración con `jams`, `jam_members` y `playback_state` (fila vacía por JAM; el resto de las columnas se usa en la Etapa 3), índices únicos parciales y RLS con `is_active_member()`.
+- [ ] Migración con `jams`, `jam_members` y `playback_state` (fila vacía por JAM; el resto de las columnas se usa en la Etapa 3), índices únicos parciales y RLS con `private.is_active_member()`.
 - [ ] RPCs: `create_jam`, `get_jam_by_code`, `join_jam`, `leave_jam` (con transferencia de host básica y cierre si queda vacía) y la función interna `_remove_member`.
+- [ ] Crear el esquema `private` fuera de la API y aplicar las revocaciones y permisos diferenciados de [las RPC y auxiliares](01-modelo-datos-supabase.md#funciones-rpc).
 - [ ] Generador de código: 6 caracteres del alfabeto sin ambiguos, con reintento ante colisión.
 - [ ] Publicación Realtime de `jams` y `jam_members`.
 - [ ] Modelos freezed: `Jam`, `JamMember`, `ListenMode { remote, primary }`.
 - [ ] `features/jam/data/jam_repository.dart` con los métodos RPC tipados y el mapeo de errores a excepciones de dominio.
-- [ ] Tests pgTAP: RLS, crear, unirse, salir, transferir host y cerrar.
+- [ ] Tests pgTAP: permisos de [RPC, esquema privado y auxiliares](01-modelo-datos-supabase.md#tests-de-base-de-datos), RLS, crear, unirse, salir, transferir host y cerrar.
 
 **Criterios de aceptación**
 - [ ] `supabase test db` en verde.
 - [ ] Un usuario no puede leer JAMs ajenas ni escribir tablas directamente (probado).
+- [ ] `authenticated` lee sus JAMs mediante la política de membresía. `anon` carece de acceso a la auxiliar y a las RPC de la JAM. `_remove_member` es inaccesible para ambos roles y el esquema `private` queda fuera de la API.
 
 ---
 
@@ -158,8 +160,9 @@
 - [ ] `JamScreen`, layout base: header (nombre de la JAM, botón invitar, menú con salir), zona del player o ahora sonando (placeholder), cola (placeholder) y pestaña o hoja de **Participantes** (avatar, nombre, badge de host, badge de principal, modo de escucha y punto verde de online por Presence).
 - [ ] Salir: confirmación → `leave_jam` → Inicio.
 - [ ] Al abrir la app con una membresía activa, ofrecer volver a esa JAM.
-- [ ] Manejo del ciclo de vida: pausar el heartbeat en background según la decisión de F0.4; reanudar y refetch al volver.
+- [ ] Pausar el heartbeat en segundo plano. Al volver con la membresía activa, reanudarlo y refrescar el estado. Si pasaron más de 90 s desde el último heartbeat y el cron cerró la membresía, volver a entrar con `join_jam` conservando el modo de escucha y luego reanudar el heartbeat y refrescar. Las transferencias de host o dispositivo principal se mantienen. Si la JAM está cerrada, avisar y salir.
 
 **Criterios de aceptación**
 - [ ] Con 2 dispositivos: A ve aparecer y desaparecer a B en menos de 2 s al entrar o salir.
 - [ ] Si B mata la app, en aproximadamente 90–150 s desaparece de la lista (cron; su job se programa en F4.4 y aquí se puede probar llamando la función a mano).
+- [ ] Al volver antes de 90 s desde el último heartbeat, se conserva la membresía y se refresca el estado. Al volver después del timeout y de que el cron cierre la membresía, se prueba el reingreso con el mismo modo de escucha y se mantienen las transferencias. Si el cron cerró la JAM, se muestra el aviso y se vuelve al inicio.

@@ -13,7 +13,7 @@
 │  - youtube_player         │        Functions (HTTPS)        │  - pg_cron (limpieza/host)  │
 │    (WebView)              │ ─────────────────────────────▶ │  - Edge Fn youtube-search ──┼──▶ YouTube Data API v3
 └──────────┬───────────────┘                                 └─────────────────────────────┘
-           │ videoId
+           │ PlayerPort → adaptador de YouTube
            ▼
    YouTube IFrame Player (embebido, visible)
 
@@ -78,6 +78,14 @@ Verificado el 2026-09-28. Revisar si cambian los planes de los proveedores.
 | Mac | ❌ hardware | Obligatorio para compilar iOS localmente | **Codemagic Free**: 500 min/mes de macOS M2 para compilar y probar en simulador |
 
 **Conclusión:** el MVP completo en Android se construye, prueba y distribuye con costo cero. En iOS es gratis en simulador (Codemagic) o en un iPhone propio si aparece un Mac. Publicar en las tiendas es opcional y tiene costo.
+
+## ADR-08 · Una canción con una referencia por proveedor
+
+**Decisión.** Compartir los metadatos de la canción y guardar sus referencias por proveedor en `provider_refs` (`jsonb`) en la misma fila de cola para entregarlos juntos por Realtime. La búsqueda devuelve el mismo formato y `PlayerPort` aísla la reproducción de cada proveedor. [Modelo de datos](01-modelo-datos-supabase.md#queue_items)
+
+**Orden aprobado.** Primero, MVP solo con YouTube y diseño neutral. Después, un [PoC pequeño solo con Spotify](90-riesgos-y-decisiones-abiertas.md#poc-de-spotify-después-del-mvp). Las salas mixtas quedan en espera hasta recibir confirmación escrita de Spotify.
+
+**Alternativas descartadas.** Un ID fijo de YouTube acoplaría la cola a ese proveedor. Una tabla hija obligaría a combinar eventos de Realtime para reconstruir el ítem.
 
 ## Estructura de carpetas
 

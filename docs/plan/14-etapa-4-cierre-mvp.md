@@ -42,13 +42,15 @@
 **RF:** RF-19 · **Depende de:** F3.8
 
 **Tareas**
-- [ ] Migración `playback_history` + RLS.
-- [ ] Abrir y cerrar entradas dentro de las RPC que cambian el ítem actual (ver [01](01-modelo-datos-supabase.md#playback_history)). Una entrada se abre cuando el ítem **empieza a sonar**, no al seleccionarlo.
+- [ ] Migración `playback_history` + RLS. Copiar `provider_refs` y los metadatos del ítem, incluido `duration_ms`.
+- [ ] Abrir y cerrar entradas según el [contrato de historial de las RPC](01-modelo-datos-supabase.md#funciones-rpc), incluido el primer `playback_play` de un ítem seleccionado en pausa.
 - [ ] `HistoryScreen` (`/jam/:id/history`): lista cronológica inversa con miniatura, título, artista y hora de inicio, más el botón "Agregar de nuevo a la cola".
-- [ ] Tests pgTAP.
+- [ ] Reagregar mediante `add_queue_item` usando solo las referencias y los metadatos de la entrada del historial.
+- [ ] Tests pgTAP del [ciclo de la entrada del historial](01-modelo-datos-supabase.md#tests-de-base-de-datos) y test del repositorio que reagrega con la copia del historial, incluida la duración.
 
 **Criterios de aceptación**
 - [ ] Tras sonar 3 canciones, el historial muestra las 3 en orden mientras la JAM está activa (spec §15).
+- [ ] Reagregar desde el historial crea un ítem con las referencias y la duración guardadas, sin consultar el ítem original.
 
 ---
 
@@ -75,7 +77,7 @@
 **Depende de:** F3.8, F2.3
 
 **Tareas**
-- [ ] Error del player (101/150/100/5): aviso y avance automático (con `advance_if_current`). Marcar el ítem como no reproducible en la UI.
+- [ ] Consumir el evento de error de `PlayerPort`. Mostrar el aviso y marcar el ítem del evento como no reproducible según [F3.8](13-etapa-3-reproduccion.md#f38--auto-next-y-cola-vacía) o el caso de [referencia ausente](02-sincronizacion.md#referencia-ausente).
 - [ ] Cuota agotada (`QUOTA_EXCEEDED`): mensaje claro en Buscar ("Búsqueda no disponible hasta mañana"); la cola y la reproducción siguen funcionando.
 - [ ] Límite del usuario (`USER_LIMIT`): mensaje específico.
 - [ ] Errores de RPC mapeados a mensajes en español (`NOT_MEMBER`, `JAM_CLOSED`, `STALE_STATE` → refetch silencioso).
@@ -84,6 +86,7 @@
 
 **Criterios de aceptación**
 - [ ] Ningún error conocido termina en un crash o en una pantalla en blanco.
+- [ ] El aviso local por [referencia ausente](02-sincronizacion.md#referencia-ausente) se muestra sin alterar la reproducción compartida.
 
 ---
 
@@ -93,6 +96,7 @@
 
 **Tareas** (spec §5.1 y §13; revisar contra las *Required Minimum Functionality* y las *Developer Policies* vigentes)
 - [ ] El player siempre es visible cuando suena en este dispositivo, mide ≥200×200 px y no tiene overlays encima.
+- [ ] Verificar el cumplimiento de [R1](90-riesgos-y-decisiones-abiertas.md#riesgos) al bloquear la pantalla, salir de la app o minimizarla.
 - [ ] No se oculta el branding ni los controles del player; no hay "audio invisible".
 - [ ] Los títulos, miniaturas y canales se muestran tal como vienen, sin alterarlos (salvo la decodificación de HTML y el sufijo " - Topic").
 - [ ] Hay un link o atribución a YouTube donde se muestran resultados de búsqueda.
@@ -109,20 +113,20 @@
 
 **Depende de:** F4.1–F4.6
 
-Matriz para ejecutar con **2 dispositivos físicos como mínimo** (idealmente 3) y cuentas de prueba:
+Matriz del MVP con YouTube para ejecutar con **2 dispositivos físicos como mínimo** (idealmente 3) y cuentas de prueba:
 
 - [ ] 1. Login con Google y creación de una JAM con nombre.
 - [ ] 2. La JAM genera código, link y QR utilizables.
 - [ ] 3. Otro usuario entra por código, **y** por link, **y** por QR.
 - [ ] 4. Antes de entrar se elige el modo remoto o el modo principal.
 - [ ] 5. La búsqueda devuelve varios resultados con título, artista, imagen y duración.
-- [ ] 6. Las canciones van al final de la cola; cualquier participante reordena y elimina.
+- [ ] 6. Las canciones van al final de la cola y llegan con sus referencias completas a todos los dispositivos. Cualquier participante puede reordenar y eliminar.
 - [ ] 7. Dos participantes controlan play/pause/seek/next y ambos reciben el estado.
 - [ ] 8. Quien entra durante una canción comienza en el punto correspondiente.
 - [ ] 9. Al terminar una canción, empieza la siguiente automáticamente.
 - [ ] 10. Con la cola vacía, la JAM sigue activa y recibe canciones nuevas.
 - [ ] 11. Si el host sale, otro participante recibe la titularidad automáticamente.
-- [ ] 12. El historial se consulta mientras la JAM está activa.
+- [ ] 12. El historial se consulta mientras la JAM está activa y permite volver a agregar una canción con sus referencias.
 - [ ] 13. La experiencia funciona en los escenarios validados por el PoC (F0.4).
 - [ ] Estrés: 5 participantes durante 20 min, con operaciones simultáneas de cola y controles.
 - [ ] Revisión del consumo del Free plan de Supabase y de la cuota de YouTube tras la prueba.

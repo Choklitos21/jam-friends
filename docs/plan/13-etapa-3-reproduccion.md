@@ -12,8 +12,8 @@
 **RF:** RF-13, RF-14 · **Depende de:** F2.1
 
 **Tareas**
-- [ ] Completar `playback_state` (columnas de reproducción y versiones) y agregarlo a la publicación Realtime.
-- [ ] RPCs `playback_play`, `playback_pause`, `playback_seek`, `playback_next`, `playback_previous`, `play_item`, `advance_if_current` y `server_now`.
+- [ ] Completar `playback_state` (columnas de reproducción y versiones) y agregarlo a la publicación Realtime. El estado mantiene `current_queue_item_id` como referencia a la cola.
+- [ ] RPCs `playback_play`, `playback_pause`, `playback_seek`, `playback_next`, `playback_previous`, `play_item` y `advance_if_current`. Reutilizar `server_now` de F0.5 para el reloj.
 - [ ] `remove_queue_item` del ítem actual → avanza (reusar la lógica de `playback_next`).
 - [ ] Modelo freezed `PlaybackState`; `PlaybackRepository`.
 - [ ] Tests pgTAP: la posición calculada tras play, pause y seek; next y previous en los bordes (inicio y fin de cola); idempotencia de `advance_if_current`; regla de "anterior reinicia si pasaron más de 3 s".
@@ -42,14 +42,14 @@
 **RF:** RF-14 · **Depende de:** F3.2
 
 **Tareas**
-- [ ] Función pura `expectedPositionMs(state, serverNow, durationMs)`.
+- [ ] Función pura `expectedPositionMs(state, serverNow, durationMs)`. Seguir el [cálculo de posición](02-sincronizacion.md#estado-autoritativo) con duración desconocida.
 - [ ] Controller (Riverpod) que combina `PlaybackState` (Realtime) + `QueueItem` actual + `ClockSync` y expone el estado de UI (`nowPlaying`, `expectedPosition` actualizado cada 500 ms, `isPlaying`).
-- [ ] Interfaz `PlayerPort` (load, cue, play, pause, seek, stream de posición y estado) para desacoplar de `youtube_player`, con un fake para los tests.
+- [ ] Interfaz neutral `PlayerPort`. Recibe el ID del ítem de cola, sus referencias, la posición inicial en ms y la intención de reproducir o dejarlo preparado. Expone play, pause, seek, estado, posición confirmada y duración. Los eventos de fin, error y autoplay bloqueado devuelven el ID del ítem de su carga. El error distingue si admite avance o requiere un aviso local.
 - [ ] Lógica de aplicación del estado remoto, anti-bucle (`programmatic`), corrección de drift (umbral de F0.4) y descarte por `state_version`.
-- [ ] Unit tests: cambio de canción, play/pause, seek, drift por encima y por debajo del umbral, eventos viejos ignorados, y que las acciones programáticas no generan RPC.
+- [ ] Unit tests con un fake de `PlayerPort`: carga con ID del ítem, referencias y posición inicial, play/pause, seek, drift por encima y por debajo del umbral, duración 0 equivalente a `null`, eventos viejos ignorados y acciones programáticas sin RPC.
 
 **Criterios de aceptación**
-- [ ] Todos los tests en verde sin WebView.
+- [ ] El controlador se prueba con un fake de `PlayerPort` sin WebView.
 
 ---
 
@@ -74,17 +74,19 @@
 **RF:** RF-14 · **Depende de:** F3.4
 
 **Tareas**
-- [ ] `YoutubePlayerAdapter` implementa `PlayerPort` con `youtube_player` y aísla detrás de esa interfaz el acceso a `host` y a los eventos internos del paquete. El PoC fija `youtube_player` en `4.0.3` y `youtube_player_platform_interface` en `0.1.3` porque depende de esas interfaces internas.
-  El PoC espera a que exista `host` antes de montar la vista para evitar `_Closed` al salir temprano y exige un `playing` de la carga actual antes de avanzar, porque `ended` llega sin ID y los metadatos solo se emiten cuando cambian. [Issue #1194](https://github.com/sarbagyastha/youtube_player_flutter/issues/1194)
-- [ ] Corregir el desfase con la posición que informa el reproductor y limitar `startSeconds` a la duración del video cuando se conozca.
+- [ ] `YoutubePlayerAdapter` implementa `PlayerPort` con `youtube_player`. Selecciona `providerRefs.youtube` y encapsula `loadVideoById`, `cueVideoById`, el acceso a `host` y los eventos internos. El PoC fija `youtube_player` en `4.0.3` y `youtube_player_platform_interface` en `0.1.3` porque depende de esas interfaces internas.
+  Conservar las garantías del [adaptador del PoC](../../lib/features/player/presentation/player_demo_session.dart) para el ciclo de vida de `host`, la correlación del evento de fin y el filtrado de ticks tardíos. [Pruebas del PoC](../../test/features/player/player_screen_test.dart) · [Issue #1194](https://github.com/sarbagyastha/youtube_player_flutter/issues/1194)
+- [ ] Corregir el desfase con la posición confirmada del reproductor. El adaptador convierte la posición inicial de ms a segundos y limita `startSeconds` a la duración conocida de la referencia.
 - [ ] En `JamScreen`, si el miembro está en modo `remote`: montar el player visible (≥200×200) en la parte superior.
 - [ ] Mantener la pantalla encendida mientras suena, si F0.4 lo requiere (`wakelock_plus`).
-- [ ] Manejar buffering (resync al salir) y el botón "Tocar para sincronizar" si el autoplay es bloqueado.
+- [ ] Manejar buffering (resync al salir) y mostrar "Tocar para sincronizar" al recibir el evento de autoplay bloqueado del ítem actual.
+- [ ] Tests del adaptador para selección de `youtube`, carga o preparación en la posición inicial, eventos con el ID de su carga y [referencia ausente](02-sincronizacion.md#referencia-ausente) cuando otro ítem sigue sonando.
 - [ ] Prueba con 2 o 3 Android en la misma JAM durante 10 minutos: medir el desfase audible.
 
 **Criterios de aceptación**
 - [ ] Los dispositivos suenan en la misma canción con un desfase percibido de ≤ el umbral durante 10 minutos.
 - [ ] Pausar en uno pausa todos.
+- [ ] El adaptador cumple el [contrato de referencia ausente](02-sincronizacion.md#referencia-ausente) sin reproducir ni emitir el fin del ítem descartado.
 
 ---
 
@@ -111,8 +113,8 @@
 **RF:** RF-14 · **Depende de:** F3.5
 
 **Tareas**
-- [ ] Al entrar a una JAM con reproducción activa: `ClockSync` → fetch → `loadVideoById(startSeconds: expected)`.
-- [ ] Si el autoplay no arranca: CTA "Tocar para sincronizar" que hace play + seek al valor recalculado.
+- [ ] Al entrar a una JAM con reproducción activa, cargar sus referencias mediante `PlayerPort` según el [flujo de sincronización](02-sincronizacion.md#join-in-progress).
+- [ ] Ante autoplay bloqueado del ítem actual, ofrecer "Tocar para sincronizar" con play y seek al valor recalculado.
 - [ ] Mismo flujo al volver del background o tras una reconexión.
 
 **Criterios de aceptación**
@@ -125,14 +127,15 @@
 **RF:** RF-15 · **Depende de:** F3.5
 
 **Tareas**
-- [ ] En `ended`: `advance_if_current(jam, currentItemId)` (lo llaman todos los que tienen player).
+- [ ] Para fin o error que admite avance, llamar `advance_if_current(jam, event.queueItemId)` con el ID del evento de `PlayerPort`. El adaptador de YouTube clasifica los errores de reproducción 101/150/100/5 como errores que admiten avance. [Fin de canción](02-sincronizacion.md#fin-de-canción)
 - [ ] Si no hay siguiente: `is_playing=false`, `current=null` y la UI muestra "La cola terminó · Agrega canciones". La JAM sigue activa.
 - [ ] Al agregar una canción con la cola terminada: queda seleccionada y **no** arranca sola (se requiere play), para evitar sorpresas y problemas de autoplay. Anotar si el PoC permite otra cosa.
-- [ ] Error de embed (101/150) en el ítem actual: se trata como `ended` y avanza, con un aviso "No se puede reproducir «título», saltando…" (se completa en F4.5).
+- [ ] Prueba de fin o error tardío de A después de seleccionar B. La RPC recibe el ID de A y B sigue siendo el ítem actual.
 
 **Criterios de aceptación**
 - [ ] Al terminar una canción, la siguiente empieza sola en todos los dispositivos (spec §15).
 - [ ] Con 3 dispositivos reportando `ended`, la cola avanza **una** sola vez.
+- [ ] Una notificación tardía de otra carga no salta el ítem actual.
 - [ ] Con la cola vacía, la JAM sigue activa y acepta canciones nuevas.
 
 ---
