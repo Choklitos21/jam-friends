@@ -19,6 +19,7 @@
 | R11 | Consent de Google en modo Testing: máximo 100 usuarios de prueba | Bajo en el MVP | Agregar los testers a mano; pasar a producción (scopes básicos, sin verificación) cuando haga falta | Abierto |
 | R12 | Tiendas con costo (Play USD 25, Apple USD 99/año) | — | Fuera del camino gratuito; F4.9 y FI.7 opcionales | Aceptado |
 | R13 | `youtube_player` es reciente y el PoC depende de `host` y eventos internos que pueden cambiar | Medio | Fijar las versiones validadas y aislar la integración detrás de `PlayerPort` en F3.5 | Abierto |
+| R14 | Las políticas y los costos de los proveedores pueden impedir una JAM multiservicio centrada en audio | Alto para la evolución del producto | Resolver la [dirección de producto](#dirección-de-producto-2026-12-29-pendiente-de-decisión) antes de ampliar el MVP y mantener `PlayerPort` neutral | Abierto |
 
 ## Decisiones abiertas del spec (§16) — decisión aplicada
 
@@ -40,6 +41,20 @@
 | Sin dominio propio (`*.pages.dev`) | Costo cero |
 | Solo reproducción en primer plano (por defecto) | Pendiente de F0.4 |
 | Sustituir `youtube_player_iframe` por `youtube_player` 4.0.3 en F0.3 | El paquete anterior quedó sin mantenimiento y el autor designó a `youtube_player` como su sucesor. [Guía de migración](https://pub.dev/packages/youtube_player/versions/4.0.3) |
+
+## Dirección de producto (2026-12-29, pendiente de decisión)
+
+El usuario quiere una app centrada en escuchar música y que a futuro admita Spotify, YouTube Music y Apple Music.
+
+| Servicio | Qué limita | Fuente oficial |
+|---|---|---|
+| YouTube y YouTube Music | Al usar la API de YouTube, se prohíbe separar el audio del vídeo, reproducir en segundo plano y ocultar o bloquear funciones del reproductor. El vídeo del reproductor oficial debe quedar visible. | [Guía de políticas](https://developers.google.com/youtube/terms/developer-policies-guide), [Políticas de la API](https://developers.google.com/youtube/terms/developer-policies) |
+| Spotify | El streaming de música exige Premium y se limita al uso no comercial. Su política prohíbe integrar el servicio con streams o contenido de otro proveedor y retransmitir desde una sola fuente a varios oyentes simultáneos. Estas restricciones chocan con una JAM multiservicio. | [Spotify Developer Policy, secciones III y IV](https://developer.spotify.com/policy) |
+| Apple Music | Hay MusicKit para Android. La firma de tokens de desarrollador requiere el Apple Developer Program (USD 99 al año), en conflicto con [ADR-07](00-arquitectura.md#adr-07--costo-cero-salvo-youtube-music-premium). La reproducción del catálogo requiere una suscripción de Apple Music del usuario. | [MusicKit](https://developer.apple.com/musickit/), [Tokens de desarrollador](https://developer.apple.com/documentation/applemusicapi/generating-developer-tokens), [Costo de membresía](https://developer.apple.com/programs/whats-included/) |
+
+Mantener `PlayerPort` (F3.3) neutral respecto al proveedor permitirá añadir adaptadores sin rehacer la sincronización.
+
+La decisión queda _pendiente_. El alcance del MVP se mantiene hasta resolverla.
 
 ## Resultados del PoC (llenar en F0.4 / FI.4)
 
