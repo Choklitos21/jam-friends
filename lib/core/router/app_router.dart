@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../features/player/presentation/player_screen.dart';
 import '../supabase/backend_health.dart';
 import '../widgets/placeholder_screen.dart';
 
@@ -12,6 +13,7 @@ abstract final class Routes {
   static const home = '/';
   static const create = '/create';
   static const join = '/join';
+  static const devPlayer = '/dev/player';
 
   static String jam(String id) => '/jam/$id';
   static String invite(String id) => '/jam/$id/invite';
@@ -42,10 +44,17 @@ GoRouter appRouter(Ref ref) {
             'Unirse': () => context.push(Routes.join),
             'JAM demo': () => context.push(Routes.jam('demo')),
             'Link /j/ABC123': () => context.push(Routes.inviteLink('ABC123')),
+            if (kDebugMode)
+              'Prueba del reproductor': () => context.push(Routes.devPlayer),
           },
           footer: kDebugMode ? const BackendHealthIndicator() : null,
         ),
       ),
+      if (kDebugMode)
+        GoRoute(
+          path: Routes.devPlayer,
+          builder: (context, state) => const PlayerScreen(),
+        ),
       GoRoute(
         path: Routes.create,
         builder: (context, state) =>
