@@ -20,7 +20,7 @@
 - [ ] Exigir la sesión del usuario en [`spotify-search`](01-modelo-datos-supabase.md#edge-function-spotify-search) y retirar la validación temporal de `apikey`.
 - [x] Logout desde el Inicio.
 - [x] Tests: repositorio con mocks; redirect del router con y sin sesión.
-- [ ] Configurar Google y Supabase con credenciales reales y probar en el teléfono. "Skip nonce check" queda desactivado.
+- [x] Configurar Google y Supabase con credenciales reales y probar en el teléfono. "Skip nonce check" queda desactivado.
 
 **Notas de implementación**
 - Nonce: Google recibe el SHA-256 y Supabase el valor original. `google_sign_in` 7 solo acepta el nonce en `initialize`, que su contrato permite llamar una única vez, así que hay un nonce por proceso y no uno por intento. Supabase compara el hash, pero no guarda los nonces ni los tokens usados: un ID token robado junto con su nonce puede reutilizarse hasta que caduque, aunque se cierre la app y aunque hubiera un nonce por intento. Solo se repite `initialize` si la llamada anterior falló.
@@ -30,7 +30,7 @@
 - Logo: `assets/images/google_g.png` es `g-logo.png` (200×204) sin modificar, publicado en la [guía de marca de Google](https://developers.google.com/identity/branding-guidelines) y descargado el 2026-12-30 de `https://developers.google.com/static/identity/images/g-logo.png`.
 
 **Criterios de aceptación**
-- [ ] Login real en un Android físico; al cerrar y abrir la app, la sesión persiste.
+- [x] Login real en un Android físico. El 2026-12-30, en un Motorola Edge 60 Fusion con Android 17, el usuario entró con su cuenta y la sesión persistió al reabrir con red y sin ella. Cerrar sesión llevó al login y el cierre se mantuvo al reabrir. Cancelar el selector volvió al login sin error. El inicio de sesión sin red quedó pendiente de probar en el teléfono.
 - [ ] Sin sesión no se accede a ninguna pantalla de JAM.
 - [ ] El usuario aparece en Supabase → Auth → Users.
 
@@ -79,7 +79,7 @@
 **RF:** RF-03 · **Depende de:** F1.3
 
 **Tareas**
-- [ ] `HomeScreen`: saludo con el avatar, botones **Crear JAM** y **Unirse a JAM**, y logout.
+- [x] `HomeScreen`: saludo con el avatar, botones **Crear JAM** y **Unirse a JAM**, y logout.
 - [ ] `CreateJamScreen`: campo de nombre (1–60 caracteres, validación) y botón Crear, que llama `create_jam` y navega a `/jam/:id/invite`.
 - [ ] Si el usuario ya tiene una membresía activa en otra JAM: ofrecer "Volver a tu JAM" o salir de ella antes de crear otra. Regla del MVP: **una JAM activa por usuario a la vez**.
 

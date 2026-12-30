@@ -727,41 +727,45 @@ void main() {
     });
   }
 
-  testWidgets('la ruta y el enlace de inicio están disponibles en debug', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          backendHealthProvider.overrideWith((ref) async => DateTime.utc(2026)),
-        ],
-        child: const MusicJamApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final router = GoRouter.of(tester.element(find.text('Music Jam')));
-    expect(Routes.devPlayer, '/dev/player');
-    expect(
-      router.configuration.routes.whereType<GoRoute>().any(
-        (route) => route.path == Routes.devPlayer,
-      ),
-      kDebugMode,
-    );
-    final link = find.text('Prueba del reproductor');
-    expect(link, kDebugMode ? findsOneWidget : findsNothing);
-    if (kDebugMode) {
-      await _tap(tester, 'Prueba del reproductor');
-      expect(router.state.uri.path, '/dev/player');
-      expect(find.byType(PlayerScreen), findsOneWidget);
-      final host = platform.hosts.single;
-      router.pop();
+  testWidgets(
+    'la ruta y el enlace de inicio están disponibles en debug desde Pruebas',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            backendHealthProvider.overrideWith(
+              (ref) async => DateTime.utc(2026),
+            ),
+          ],
+          child: const MusicJamApp(),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(find.byType(PlayerScreen), findsNothing);
-      expect(host.disposeCount, 1);
-      expect(link, findsOneWidget);
-    }
-  });
+
+      final router = GoRouter.of(tester.element(find.text('Music Jam')));
+      expect(Routes.devPlayer, '/dev/player');
+      expect(
+        router.configuration.routes.whereType<GoRoute>().any(
+          (route) => route.path == Routes.devPlayer,
+        ),
+        kDebugMode,
+      );
+      final link = find.text('Prueba del reproductor');
+      expect(link, findsNothing);
+      if (kDebugMode) {
+        await _tap(tester, 'Pruebas de desarrollo');
+        await _tap(tester, 'Prueba del reproductor');
+        expect(router.state.uri.path, '/dev/player');
+        expect(find.byType(PlayerScreen), findsOneWidget);
+        final host = platform.hosts.single;
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(PlayerScreen), findsNothing);
+        expect(host.disposeCount, 1);
+        expect(link, findsOneWidget);
+      }
+    },
+  );
 }
 
 Future<void> _open(WidgetTester tester) async {

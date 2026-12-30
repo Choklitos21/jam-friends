@@ -69,6 +69,7 @@ void main() {
   ) async {
     await tester.pumpWidget(screen(clientId: '', fromHome: true));
     await tester.pumpAndSettle();
+    await _tap(tester, 'Pruebas de desarrollo');
     await _tap(tester, 'Prueba de Spotify');
     expect(find.byType(SpotifyScreen), findsOneWidget);
     expect(

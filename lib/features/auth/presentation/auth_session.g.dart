@@ -140,3 +140,54 @@ abstract class _$AuthSession extends $Notifier<Session?> {
     return element.handleCreate(ref, build);
   }
 }
+
+@ProviderFor(accountDetails)
+final accountDetailsProvider = AccountDetailsProvider._();
+
+final class AccountDetailsProvider
+    extends
+        $FunctionalProvider<
+          ({String? email, String? name, String? photo})?,
+          ({String? email, String? name, String? photo})?,
+          ({String? email, String? name, String? photo})?
+        >
+    with $Provider<({String? email, String? name, String? photo})?> {
+  AccountDetailsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'accountDetailsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$accountDetailsHash();
+
+  @$internal
+  @override
+  $ProviderElement<({String? email, String? name, String? photo})?>
+  $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
+
+  @override
+  ({String? email, String? name, String? photo})? create(Ref ref) {
+    return accountDetails(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(
+    ({String? email, String? name, String? photo})? value,
+  ) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<({String? email, String? name, String? photo})?>(
+            value,
+          ),
+    );
+  }
+}
+
+String _$accountDetailsHash() => r'd7d14c7769b0121bc90dad90aab2038df97a88c7';

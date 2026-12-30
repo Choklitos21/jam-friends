@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' show NetworkImage;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/auth_session.dart';
 import '../../features/auth/presentation/login_page.dart';
+import '../../features/home/presentation/home_screen.dart';
 import '../../features/player/presentation/player_screen.dart';
 import '../../features/spotify/presentation/spotify_screen.dart';
 import '../supabase/backend_health.dart';
@@ -46,32 +48,28 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: Routes.login,
         builder: (context, state) => LoginPage(
-          onExit: kDebugMode
-              ? () => context.go(guarded ? Routes.dev : Routes.home)
-              : null,
-          exitTooltip: guarded ? 'Abrir las pruebas' : 'Volver al inicio',
+          onExit: kDebugMode ? () => context.go(Routes.dev) : null,
+          exitTooltip: 'Abrir las pruebas',
         ),
       ),
       GoRoute(
         path: Routes.home,
         builder: (context, state) => Consumer(
-          builder: (context, ref, _) => PlaceholderScreen(
-            title: 'Music Jam',
-            links: {
-              if (!guarded) 'Login': () => context.go(Routes.login),
-              'Crear JAM': () => context.push(Routes.create),
-              'Unirse': () => context.push(Routes.join),
-              'JAM demo': () => context.push(Routes.jam('demo')),
-              'Link /j/ABC123': () => context.push(Routes.inviteLink('ABC123')),
-              if (kDebugMode)
-                'Prueba del reproductor': () => context.push(Routes.devPlayer),
-              if (kDebugMode)
-                'Prueba de Spotify': () => context.push(Routes.devSpotify),
-              if (ref.watch(isSignedIn))
-                'Cerrar sesión': ref.read(authRepositoryProvider).signOut,
-            },
-            footer: kDebugMode ? const BackendHealthIndicator() : null,
-          ),
+          builder: (context, ref, _) {
+            final account = ref.watch(accountDetailsProvider);
+            final photo = account?.photo;
+            return HomeScreen(
+              accountName: account?.name,
+              accountPhoto: photo == null ? null : NetworkImage(photo),
+              accountEmail: account?.email,
+              onCreate: () => context.push(Routes.create),
+              onJoin: () => context.push(Routes.join),
+              onSignOut: account == null
+                  ? null
+                  : ref.read(authRepositoryProvider).signOut,
+              onDev: kDebugMode ? () => context.push(Routes.dev) : null,
+            );
+          },
         ),
       ),
       if (kDebugMode)
@@ -80,10 +78,14 @@ GoRouter appRouter(Ref ref) {
           builder: (context, state) => PlaceholderScreen(
             title: 'Pruebas',
             links: {
+              'Volver al inicio': () => context.go(Routes.home),
               'Login': () => context.go(Routes.login),
+              'JAM demo': () => context.push(Routes.jam('demo')),
+              'Link /j/ABC123': () => context.push(Routes.inviteLink('ABC123')),
               'Prueba del reproductor': () => context.push(Routes.devPlayer),
               'Prueba de Spotify': () => context.push(Routes.devSpotify),
             },
+            footer: const BackendHealthIndicator(),
           ),
         ),
       if (kDebugMode)

@@ -3,13 +3,19 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:yt_jam/features/auth/data/auth_repository.dart';
 
-final fakeSession = Session(
+final fakeSession = fakeSessionWithMetadata({});
+
+Session fakeSessionWithMetadata(
+  Map<String, dynamic> metadata, {
+  String? email,
+}) => Session(
   accessToken: 'token-de-prueba',
   tokenType: 'bearer',
-  user: const User(
+  user: User(
     id: 'usuario-de-prueba',
     appMetadata: {},
-    userMetadata: {},
+    userMetadata: metadata,
+    email: email,
     aud: 'authenticated',
     createdAt: '2026-01-01T00:00:00Z',
   ),
@@ -20,6 +26,7 @@ class FakeAuthRepository implements AuthRepository {
 
   final changes = StreamController<Session?>.broadcast();
   var signIns = 0;
+  Object? signOutError;
   late Completer<bool> pending;
 
   @override
@@ -42,5 +49,8 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut() async => emit(null);
+  Future<void> signOut() async {
+    if (signOutError case final error?) throw error;
+    emit(null);
+  }
 }

@@ -149,6 +149,8 @@ void main() {
       }
       expect(tester.takeException(), isNull);
 
+      await tester.tap(find.byTooltip('Menú de cuenta'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Cerrar sesión'));
       await tester.pumpAndSettle();
       expect(find.text('Continuar con Google'), findsOneWidget);
@@ -176,6 +178,112 @@ void main() {
     expect(find.text('Continuar con Google'), findsOneWidget);
   });
 
+  testWidgets('Inicio lee nombre y foto de la sesión actual', (tester) async {
+    await open(tester, signedIn: true);
+    repository.emit(
+      fakeSessionWithMetadata({
+        'full_name': '  Lucía Torres  ',
+        'avatar_url': 'https://example.com/lucia.png',
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hola, Lucía'), findsOneWidget);
+    final image = tester.widget<Image>(find.byType(Image));
+    expect((image.image as NetworkImage).url, 'https://example.com/lucia.png');
+    expect(find.text('LT'), findsOneWidget);
+    repository.emit(fakeSessionWithMetadata({'name': 'Eva Ruiz'}));
+    await tester.pumpAndSettle();
+    expect(find.text('Hola, Eva'), findsOneWidget);
+    expect(find.text('ER'), findsOneWidget);
+  });
+
+  testWidgets('Inicio muestra el correo de la sesión en el menú', (
+    tester,
+  ) async {
+    await open(tester, signedIn: true);
+    repository.emit(fakeSessionWithMetadata({}, email: 'cuenta@example.com'));
+    await tester.pumpAndSettle();
+    expect(find.text('cuenta@example.com'), findsNothing);
+    await tester.tap(find.byTooltip('Menú de cuenta'));
+    await tester.pumpAndSettle();
+    expect(find.text('cuenta@example.com'), findsOneWidget);
+  });
+
+  testWidgets('Inicio usa given_name tras nombres en blanco', (tester) async {
+    await open(tester, signedIn: true);
+    repository.emit(
+      fakeSessionWithMetadata({
+        'full_name': ' ',
+        'name': '\t',
+        'given_name': ' Ada ',
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hola, Ada'), findsOneWidget);
+  });
+
+  testWidgets('Inicio usa picture cuando avatar_url está en blanco', (
+    tester,
+  ) async {
+    await open(tester, signedIn: true);
+    repository.emit(
+      fakeSessionWithMetadata({
+        'avatar_url': ' ',
+        'picture': ' https://example.com/ada.png ',
+      }),
+    );
+    await tester.pumpAndSettle();
+    final image = tester.widget<Image>(find.byType(Image));
+    expect((image.image as NetworkImage).url, 'https://example.com/ada.png');
+  });
+
+  testWidgets('Inicio ignora nombre, foto y correo si solo tienen espacios', (
+    tester,
+  ) async {
+    await open(tester, signedIn: true);
+    repository.emit(
+      fakeSessionWithMetadata({
+        'full_name': ' ',
+        'name': ' ',
+        'given_name': ' ',
+        'avatar_url': ' ',
+        'picture': ' ',
+      }, email: ' '),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hola'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    await tester.tap(find.byTooltip('Menú de cuenta'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PopupMenuDivider), findsNothing);
+  });
+
+  testWidgets('si falla cerrar sesión avisa y permite reintentar', (
+    tester,
+  ) async {
+    await open(tester, signedIn: true);
+    repository.signOutError = AuthFailure.connection;
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menú de cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No se pudo cerrar sesión. Inténtalo de nuevo.'),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('Crear JAM'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    repository.signOutError = null;
+    await tester.tap(find.byTooltip('Menú de cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
   testWidgets('con sesión guardada no se ve el login', (tester) async {
     await open(tester, signedIn: true);
     expect(find.byType(LoginScreen), findsNothing);
@@ -191,6 +299,8 @@ void main() {
     await open(tester, signedIn: true);
     await tester.pumpAndSettle();
     final before = router(tester);
+    await tester.tap(find.byTooltip('Menú de cuenta'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
@@ -202,6 +312,8 @@ void main() {
     tester,
   ) async {
     await open(tester, signedIn: true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pruebas de desarrollo'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('JAM demo'));
     await tester.pumpAndSettle();
@@ -225,7 +337,9 @@ void main() {
     await open(tester, available: false);
     await tester.pumpAndSettle();
     expect(find.text('Crear JAM'), findsOneWidget);
-    expect(find.text('Cerrar sesión'), findsNothing);
+    expect(find.byTooltip('Menú de cuenta'), findsNothing);
+    await tester.tap(find.text('Pruebas de desarrollo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
     expect(find.textContaining('aún no disponible'), findsOneWidget);

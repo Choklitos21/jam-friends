@@ -27,3 +27,25 @@ class AuthSession extends _$AuthSession {
     return repository.currentSession;
   }
 }
+
+@riverpod
+({String? name, String? photo, String? email})? accountDetails(Ref ref) {
+  final user = ref.watch(authSessionProvider)?.user;
+  if (user == null) return null;
+  final metadata = user.userMetadata;
+  final email = user.email?.trim();
+  return (
+    name: _accountField(metadata, const ['full_name', 'name', 'given_name']),
+    photo: _accountField(metadata, const ['avatar_url', 'picture']),
+    email: email == null || email.isEmpty ? null : email,
+  );
+}
+
+String? _accountField(Map<String, dynamic>? metadata, List<String> keys) {
+  for (final key in keys) {
+    if (metadata?[key] case final String value when value.trim().isNotEmpty) {
+      return value.trim();
+    }
+  }
+  return null;
+}

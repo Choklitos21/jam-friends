@@ -387,11 +387,15 @@ void main() {
   ) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Pruebas de desarrollo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(Routes.login, '/login');
-    await tester.tap(find.byTooltip('Volver al inicio'));
+    await tester.tap(find.byTooltip('Abrir las pruebas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Volver al inicio'));
     await tester.pumpAndSettle();
     expect(find.text('Crear JAM'), findsOneWidget);
   });
