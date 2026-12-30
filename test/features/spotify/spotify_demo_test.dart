@@ -16,6 +16,10 @@ class _MockClient extends Mock implements SupabaseClient {}
 
 class _MockFunctions extends Mock implements FunctionsClient {}
 
+class _MockAuth extends Mock implements GoTrueClient {}
+
+class _MockSession extends Mock implements Session {}
+
 const _searchResponse = [
   {
     'providerRefs': {
@@ -372,7 +376,10 @@ void main() {
 
     test('ningún error de búsqueda pide autorización a Spotify', () async {
       for (final (error, message) in <(Exception, String)>[
-        (const FunctionsHttpException(status: 401), 'completar la búsqueda'),
+        (
+          const FunctionsHttpException(status: 401),
+          'Tu sesión ya no es válida',
+        ),
         (const FunctionsHttpException(status: 502), 'completar la búsqueda'),
         (const FormatException(), 'completar la búsqueda'),
         (const FunctionsFetchException(details: 'privado'), 'conexión'),
@@ -697,16 +704,184 @@ void main() {
 
   group('búsqueda con la Edge Function', () {
     late _MockFunctions functions;
+    late _MockAuth auth;
     late SpotifyFunctionSearch search;
     setUp(() {
       functions = _MockFunctions();
       final client = _MockClient();
+      auth = _MockAuth();
+      final session = _MockSession();
+      when(() => session.isExpired).thenReturn(false);
+      when(() => auth.currentSession).thenReturn(session);
+      when(() => auth.getSession()).thenAnswer((_) async => session);
+      when(() => client.auth).thenReturn(auth);
       when(() => client.functions).thenReturn(functions);
       search = SpotifyFunctionSearch(client);
     });
 
     Future<FunctionResponse> invoke() =>
         functions.invoke('spotify-search', body: {'q': 'café & música'});
+
+    const signInMessage = 'Inicia sesión en Music Jam para buscar en Spotify.';
+    const invalidMessage =
+        'Tu sesión ya no es válida. Cierra sesión y vuelve a entrar.';
+    const retryMessage =
+        'No se pudo verificar tu sesión. Inténtalo de nuevo en unos instantes.';
+
+    test('sin sesión no invoca la función y pide iniciar sesión', () async {
+      when(() => auth.currentSession).thenReturn(null);
+      await expectLater(
+        search.search('café & música'),
+        throwsA(
+          isA<SpotifySearchSessionRequired>().having(
+            spotifyErrorMessage,
+            'mensaje',
+            signInMessage,
+          ),
+        ),
+      );
+      verifyZeroInteractions(functions);
+    });
+
+    test('sesión caducada sin refresh token pide iniciar sesión', () async {
+      final session = _MockSession();
+      when(() => session.isExpired).thenReturn(true);
+      when(() => session.refreshToken).thenReturn(null);
+      when(() => auth.currentSession).thenReturn(session);
+      await expectLater(
+        search.search('café & música'),
+        throwsA(
+          isA<SpotifySearchSessionRequired>().having(
+            spotifyErrorMessage,
+            'mensaje',
+            signInMessage,
+          ),
+        ),
+      );
+      verifyZeroInteractions(functions);
+    });
+
+    test(
+      '401 de la función orienta a cerrar sesión y volver a entrar',
+      () async {
+        when(invoke).thenThrow(
+          const FunctionsHttpException(
+            status: 401,
+            details: {'code': 'UNAUTHORIZED'},
+          ),
+        );
+        await expectLater(
+          search.search('café & música'),
+          throwsA(
+            isA<FunctionException>().having(
+              spotifyErrorMessage,
+              'mensaje',
+              invalidMessage,
+            ),
+          ),
+        );
+        verifyNever(() => auth.signOut());
+      },
+    );
+
+    test('si getSession rechaza el refresh, pide iniciar sesión sin invocar la función', () async {
+      when(() => auth.getSession()).thenThrow(
+        const AuthApiException('dato privado', code: 'refresh_token_not_found'),
+      );
+      await expectLater(
+        search.search('café & música'),
+        throwsA(
+          isA<SpotifySearchSessionRequired>().having(
+            spotifyErrorMessage,
+            'mensaje',
+            signInMessage,
+          ),
+        ),
+      );
+      verifyZeroInteractions(functions);
+      verifyNever(() => auth.signOut());
+    });
+
+    test(
+      'si getSession falla temporalmente, avisa sin invocar la función',
+      () async {
+        when(() => auth.getSession())
+            .thenThrow(AuthRetryableFetchException(message: 'dato privado'));
+        await expectLater(
+          search.search('café & música'),
+          throwsA(
+            isA<AuthRetryableFetchException>().having(
+              spotifyErrorMessage,
+              'mensaje',
+              retryMessage,
+            ),
+          ),
+        );
+        verifyZeroInteractions(functions);
+        verifyNever(() => auth.signOut());
+      },
+    );
+
+    test('si getSession devuelve null, se detiene antes de invocar', () async {
+      when(() => auth.getSession()).thenAnswer((_) async => null);
+      await expectLater(
+        search.search('café & música'),
+        throwsA(isA<SpotifySearchSessionRequired>()),
+      );
+      verifyZeroInteractions(functions);
+    });
+
+    test('503 de Auth en la función muestra un fallo temporal', () async {
+      when(invoke).thenThrow(
+        const FunctionsHttpException(
+          status: 503,
+          details: {'code': 'AUTH_UNAVAILABLE'},
+        ),
+      );
+      await expectLater(
+        search.search('café & música'),
+        throwsA(
+          isA<FunctionException>().having(
+            spotifyErrorMessage,
+            'mensaje',
+            retryMessage,
+          ),
+        ),
+      );
+    });
+
+    test('espera a que se renueve una sesión antes de invocar', () async {
+      final expired = _MockSession();
+      when(() => expired.isExpired).thenReturn(true);
+      when(() => expired.refreshToken).thenReturn('refresh-de-prueba');
+      when(() => auth.currentSession).thenReturn(expired);
+      final pending = Completer<Session?>();
+      when(() => auth.getSession()).thenAnswer((_) => pending.future);
+      when(invoke).thenAnswer(
+        (_) async => const FunctionResponse(data: _searchResponse, status: 200),
+      );
+
+      final result = search.search('café & música');
+      verify(() => auth.getSession()).called(1);
+      verifyZeroInteractions(functions);
+      pending.complete(_MockSession());
+      expect(await result, hasLength(2));
+      verify(invoke).called(1);
+    });
+
+    testWidgets('la renovación que vence tampoco invoca la función', (
+      tester,
+    ) async {
+      when(() => auth.getSession())
+          .thenAnswer((_) => Completer<Session?>().future);
+      final result = expectLater(
+        search.search('café & música'),
+        throwsA(isA<TimeoutException>()),
+      );
+      await tester.pump(const Duration(seconds: 20));
+      await result;
+      verifyZeroInteractions(functions);
+    });
 
     test('envía la consulta y lee el resultado neutral', () async {
       when(invoke).thenAnswer(
@@ -794,6 +969,7 @@ void main() {
         search.search('café & música'),
         throwsA(isA<TimeoutException>()),
       );
+      await tester.pump();
       await tester.pump(const Duration(seconds: 20));
       await result;
     });

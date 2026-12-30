@@ -11,6 +11,7 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 type ErrorCode =
   | "METHOD_NOT_ALLOWED"
   | "UNAUTHORIZED"
+  | "AUTH_UNAVAILABLE"
   | "BAD_QUERY"
   | "INTERNAL_ERROR"
   | "QUOTA_EXCEEDED"
@@ -80,15 +81,100 @@ function errorResponse(error: SearchError): Response {
   );
 }
 
-function parsePublishableKeys(value: string | undefined): unknown[] | null {
-  try {
-    const keys: unknown = JSON.parse(value ?? "");
-    return typeof keys === "object" && keys !== null && !Array.isArray(keys)
-      ? Object.values(keys)
-      : null;
-  } catch {
-    return null;
+function bearerToken(request: Request): { token: string; claims: unknown } {
+  const authorization = request.headers.get("Authorization");
+  const token = authorization?.match(
+    /^Bearer ([A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+)$/i,
+  );
+  if (token) {
+    try {
+      const bytes = Uint8Array.from(
+        atob(token[2]!.replace(/-/g, "+").replace(/_/g, "/")),
+        (byte) => byte.charCodeAt(0),
+      );
+      return {
+        token: token[1]!,
+        claims: JSON.parse(new TextDecoder().decode(bytes)),
+      };
+    } catch {
+      throw new SearchError(401, "UNAUTHORIZED");
+    }
   }
+  throw new SearchError(401, "UNAUTHORIZED");
+}
+
+function authApiKey(env: Dependencies["env"]): string | null {
+  let defaultKey: unknown;
+  try {
+    defaultKey = field(
+      JSON.parse(env("SUPABASE_PUBLISHABLE_KEYS") ?? "{}"),
+      "default",
+    );
+  } catch {
+    defaultKey = null;
+  }
+  return nonEmptyString(defaultKey) ??
+    nonEmptyString(env("SUPABASE_PUBLISHABLE_KEY")) ??
+    nonEmptyString(env("SUPABASE_ANON_KEY"));
+}
+
+async function requireUser(
+  request: Request,
+  { env, fetch, now, log, timeoutMs = DEFAULT_TIMEOUT_MS }: Dependencies,
+): Promise<void> {
+  const { token, claims } = bearerToken(request);
+  const url = env("SUPABASE_URL");
+  const apiKey = authApiKey(env);
+  if (!url || !apiKey) {
+    log("spotify-search auth missing configuration");
+    throw new SearchError(503, "AUTH_UNAVAILABLE");
+  }
+  const issuer = `${url.replace(/\/+$/, "")}/auth/v1`;
+  const audience = field(claims, "aud");
+  const expiresAt = field(claims, "exp");
+  const userId = nonEmptyString(field(claims, "sub"));
+  if (
+    field(claims, "iss") !== issuer ||
+    !(audience === "authenticated" ||
+      Array.isArray(audience) && audience.length === 1 &&
+        audience[0] === "authenticated") ||
+    field(claims, "role") !== "authenticated" ||
+    field(claims, "is_anonymous") !== false ||
+    !userId || !nonEmptyString(field(claims, "session_id")) ||
+    typeof expiresAt !== "number" || !Number.isFinite(expiresAt) ||
+    expiresAt <= now() / 1000
+  ) {
+    log("spotify-search auth claims rejected");
+    throw new SearchError(401, "UNAUTHORIZED");
+  }
+
+  try {
+    const response = await fetch(`${url.replace(/\/+$/, "")}/auth/v1/user`, {
+      method: "GET",
+      headers: { apikey: apiKey, Authorization: `Bearer ${token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.status === 403) {
+      await response.body?.cancel();
+      throw new SearchError(401, "UNAUTHORIZED");
+    }
+    if (response.status === 200) {
+      const user: unknown = await response.json();
+      const verifiedId = nonEmptyString(field(user, "id"));
+      if (!verifiedId) throw new Error("invalid Auth response");
+      if (verifiedId !== userId || field(user, "is_anonymous") === true) {
+        throw new SearchError(401, "UNAUTHORIZED");
+      }
+      return;
+    } else {
+      await response.body?.cancel();
+    }
+  } catch (error) {
+    if (error instanceof SearchError) throw error;
+  }
+  log("spotify-search auth verification unavailable");
+  throw new SearchError(503, "AUTH_UNAVAILABLE");
 }
 
 async function readBody(request: Request): Promise<unknown> {
@@ -279,17 +365,7 @@ export function createHandler(
       if (request.method !== "POST") {
         throw new SearchError(405, "METHOD_NOT_ALLOWED");
       }
-      const publishableKeys = parsePublishableKeys(
-        env("SUPABASE_PUBLISHABLE_KEYS"),
-      );
-      if (!publishableKeys) {
-        log("spotify-search invalid publishable keys configuration");
-        throw new SearchError(500, "INTERNAL_ERROR");
-      }
-      const apiKey = request.headers.get("apikey");
-      if (!apiKey || !publishableKeys.includes(apiKey)) {
-        throw new SearchError(401, "UNAUTHORIZED");
-      }
+      await requireUser(request, dependencies);
       const query = await readQuery(request);
       const clientId = env("SPOTIFY_CLIENT_ID");
       const clientSecret = env("SPOTIFY_CLIENT_SECRET");

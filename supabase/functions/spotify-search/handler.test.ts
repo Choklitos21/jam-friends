@@ -3,7 +3,28 @@ import { test } from "node:test";
 
 import { createHandler } from "./handler.ts";
 
-const API_KEY = "clave-publica-de-prueba";
+const API_KEY = "sb_publishable_prueba";
+const PROJECT_URL = "https://proyecto.test";
+const AUTH_URL = `${PROJECT_URL}/auth/v1/user`;
+const USER_ID = "usuario-privado";
+const EMAIL = "privado@example.test";
+const CLAIMS = {
+  iss: `${PROJECT_URL}/auth/v1`,
+  aud: "authenticated",
+  role: "authenticated",
+  exp: 3600,
+  sub: USER_ID,
+  session_id: "sesion-privada",
+  is_anonymous: false,
+  email: EMAIL,
+};
+
+function jwt(claims: Record<string, unknown> = CLAIMS, signature = "firma-de-prueba") {
+  return `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.${signature}`;
+}
+
+const SESSION_TOKEN = jwt();
+const AUTH_HEADERS = { Authorization: `Bearer ${SESSION_TOKEN}` };
 const CLIENT_ID = "cliente-de-prueba";
 const CLIENT_SECRET = "secreto-de-prueba";
 const QUERY = "consulta privada";
@@ -24,20 +45,20 @@ type Reply = (call: Call) => Response | Promise<Response>;
 
 function setup(options: {
   env?: Record<string, string | undefined>;
+  auth?: Reply;
   token?: Reply;
   search?: Reply;
   timeoutMs?: number;
 } = {}) {
   const env: Record<string, string | undefined> = {
-    SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({
-      default: "otra-clave",
-      movil: API_KEY,
-    }),
+    SUPABASE_URL: PROJECT_URL,
+    SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: API_KEY }),
     SPOTIFY_CLIENT_ID: CLIENT_ID,
     SPOTIFY_CLIENT_SECRET: CLIENT_SECRET,
     ...options.env,
   };
   const clock = { now: 0 };
+  const authCalls: Call[] = [];
   const tokenCalls: Call[] = [];
   const searchCalls: Call[] = [];
   const logs: string[] = [];
@@ -48,6 +69,14 @@ function setup(options: {
     timeoutMs: options.timeoutMs,
     fetch: async (url, init) => {
       const call = { url, init };
+      if (url === AUTH_URL) {
+        authCalls.push(call);
+        return options.auth?.(call) ?? (
+          bearer(call) === AUTH_HEADERS.Authorization
+            ? Response.json({ id: USER_ID, email: EMAIL, is_anonymous: false })
+            : Response.json({ code: "bad_jwt" }, { status: 403 })
+        );
+      }
       if (url === TOKEN_URL) {
         tokenCalls.push(call);
         return options.token?.(call) ?? tokenReply(tokenCalls.length);
@@ -56,7 +85,7 @@ function setup(options: {
       return options.search?.(call) ?? searchReply([TRACK]);
     },
   });
-  const search = (q: unknown = QUERY, headers: HeadersInit = { apikey: API_KEY }) =>
+  const search = (q: unknown = QUERY, headers: HeadersInit = AUTH_HEADERS) =>
     handler(
       new Request("https://ejemplo.test/spotify-search", {
         method: "POST",
@@ -64,7 +93,7 @@ function setup(options: {
         body: JSON.stringify({ q }),
       }),
     );
-  return { handler, search, clock, tokenCalls, searchCalls, logs };
+  return { handler, search, clock, authCalls, tokenCalls, searchCalls, logs };
 }
 
 function tokenReply(number: number): Response {
@@ -108,7 +137,7 @@ test("rechaza otros métodos", async () => {
     const response = await handler(
       new Request("https://ejemplo.test", {
         method,
-        headers: { apikey: API_KEY },
+        headers: AUTH_HEADERS,
       }),
     );
     assert.equal(response.headers.get("Allow"), "POST");
@@ -117,37 +146,157 @@ test("rechaza otros métodos", async () => {
   assert.equal(tokenCalls.length, 0);
 });
 
-test("rechaza una apikey ausente o incorrecta", async () => {
-  const { search, tokenCalls } = setup();
-  const attempts: HeadersInit[] = [
+test("rechaza cabecera ausente o mal formada y clave publishable como token", async () => {
+  const { handler, authCalls, tokenCalls, searchCalls, logs } = setup();
+  for (const headers of [
     {},
-    { apikey: "" },
-    { apikey: "incorrecta" },
-    { apikey: "default" },
+    { Authorization: SESSION_TOKEN },
+    { Authorization: `Basic ${SESSION_TOKEN}` },
     { Authorization: `Bearer ${API_KEY}` },
-  ];
-  for (const headers of attempts) {
-    await assertError(await search(QUERY, headers), 401, {
-      code: "UNAUTHORIZED",
-    });
+    { Authorization: "Bearer aaa.bbb.ccc" },
+    { Authorization: `Bearer ${SESSION_TOKEN}, Bearer ${SESSION_TOKEN}` },
+  ]) {
+    const request = new Request(PROJECT_URL, { method: "POST", headers, body: "sin leer" });
+    await assertError(await handler(request), 401, { code: "UNAUTHORIZED" });
+    assert.equal(request.bodyUsed, false);
   }
+  assert.deepEqual(logs, []);
+  assert.equal(authCalls.length, 0);
+  assert.equal(tokenCalls.length, 0);
+  assert.equal(searchCalls.length, 0);
+});
+
+for (const [label, claims] of Object.entries({
+  caducado: { exp: 0 },
+  "sin exp": { exp: undefined },
+  "exp no numérico": { exp: "inválido" },
+  emisor: { iss: "https://otro.test/auth/v1" },
+  audiencia: { aud: "otro" },
+  "aud en array incorrecto": { aud: ["otro"] },
+  "aud en array múltiple": { aud: ["authenticated", "otro"] },
+  rol: { role: "service_role" },
+  anónimo: { is_anonymous: true },
+  "sin sesión": { session_id: "" },
+})) {
+  test(`rechaza JWT: ${label}`, async () => {
+    const { search, authCalls, tokenCalls, searchCalls, logs } = setup();
+    await assertError(await search(QUERY, {
+      Authorization: `Bearer ${jwt({ ...CLAIMS, ...claims })}`,
+    }), 401, { code: "UNAUTHORIZED" });
+    assert.deepEqual(logs, ["spotify-search auth claims rejected"]);
+    assert.equal(authCalls.length, 0);
+    assert.equal(tokenCalls.length, 0);
+    assert.equal(searchCalls.length, 0);
+  });
+}
+
+test("Auth rechaza una firma inválida antes de consumir el cuerpo", async () => {
+  const { handler, authCalls, tokenCalls, searchCalls } = setup();
+  const request = new Request(PROJECT_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${jwt(CLAIMS, "firma-alterada")}` },
+    body: "sin leer",
+  });
+  await assertError(await handler(request), 401, { code: "UNAUTHORIZED" });
+  assert.equal(request.bodyUsed, false);
+  assert.equal(authCalls.length, 1);
+  assert.equal(tokenCalls.length, 0);
+  assert.equal(searchCalls.length, 0);
+});
+
+test("acepta una sesión verificada y usa su propia clave para Auth", async () => {
+  const { search, authCalls, tokenCalls, searchCalls } = setup();
+  const response = await search(QUERY, { ...AUTH_HEADERS, apikey: "ignorada" });
+  assert.equal(response.status, 200);
+  const headers = new Headers(authCalls[0]!.init.headers);
+  assert.equal(headers.get("apikey"), API_KEY);
+  assert.equal(headers.get("Authorization"), AUTH_HEADERS.Authorization);
+  assert.equal(authCalls[0]!.init.redirect, "error");
+  assert.equal(tokenCalls.length, 1);
+  assert.equal(searchCalls.length, 1);
+  const output = await response.text();
+  for (const secret of [SESSION_TOKEN, USER_ID, EMAIL, QUERY]) {
+    assert.ok(!output.includes(secret));
+  }
+});
+
+test("acepta aud como array con solo authenticated", async () => {
+  const { search, authCalls, searchCalls } = setup({
+    auth: () => Response.json({ id: USER_ID, is_anonymous: false }),
+  });
+  const response = await search(QUERY, {
+    Authorization: `Bearer ${jwt({ ...CLAIMS, aud: ["authenticated"] })}`,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(authCalls.length, 1);
+  assert.equal(searchCalls.length, 1);
+});
+
+test("rechaza si el id verificado por Auth difiere del sub", async () => {
+  const { search, tokenCalls } = setup({
+    auth: () => Response.json({ id: "otro-usuario", is_anonymous: false }),
+  });
+  await assertError(await search(), 401, { code: "UNAUTHORIZED" });
   assert.equal(tokenCalls.length, 0);
 });
 
-test("responde 500 si las claves publishable faltan o son inválidas", async () => {
-  for (
-    const keys of [undefined, "", "no es json", "null", `["${API_KEY}"]`, "12"]
-  ) {
-    const { search, logs } = setup({
-      env: { SUPABASE_PUBLISHABLE_KEYS: keys },
+for (const [status, code] of [[401, "invalid_api_key"], [404, "user_not_found"]] as const) {
+  test(`Auth HTTP ${status} devuelve 503 y registra solo el fallo fijo`, async () => {
+    const { search, tokenCalls, logs } = setup({
+      auth: () => Response.json({ code, message: `${SESSION_TOKEN} ${EMAIL}` }, { status }),
     });
-    await assertError(await search(), 500, { code: "INTERNAL_ERROR" });
-    assert.deepEqual(logs, [
-      "spotify-search invalid publishable keys configuration",
-    ]);
-  }
-  const { search } = setup({ env: { SUPABASE_PUBLISHABLE_KEYS: "{}" } });
+    await assertError(await search(), 503, { code: "AUTH_UNAVAILABLE" });
+    assert.equal(tokenCalls.length, 0);
+    assert.deepEqual(logs, ["spotify-search auth verification unavailable"]);
+  });
+}
+
+for (const variable of ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEYS"]) {
+  test(`sin ${variable} devuelve 503 antes de llamar a Auth o Spotify`, async () => {
+    const { search, authCalls, tokenCalls, logs } = setup({ env: { [variable]: undefined } });
+    await assertError(await search(), 503, { code: "AUTH_UNAVAILABLE" });
+    assert.equal(authCalls.length, 0);
+    assert.equal(tokenCalls.length, 0);
+    assert.deepEqual(logs, ["spotify-search auth missing configuration"]);
+  });
+}
+
+test("rechaza una sesión si Auth indica que el usuario es anónimo", async () => {
+  const { search, tokenCalls } = setup({
+    auth: () => Response.json({ id: USER_ID, is_anonymous: true }),
+  });
   await assertError(await search(), 401, { code: "UNAUTHORIZED" });
+  assert.equal(tokenCalls.length, 0);
+});
+
+test("distingue los fallos temporales y el vencimiento de Auth", async () => {
+  for (const auth of [
+    () => Response.json({ detail: `${SESSION_TOKEN} ${USER_ID} ${EMAIL} ${QUERY}` }, { status: 500 }),
+    () => Promise.reject(new Error(`${SESSION_TOKEN} ${USER_ID} ${EMAIL} ${QUERY}`)),
+    () => new Response("inválida"),
+    () => Response.json({}),
+    hang,
+  ]) {
+    const { handler, logs, tokenCalls, searchCalls } = setup({ auth, timeoutMs: 10 });
+    const request = new Request(PROJECT_URL, {
+      method: "POST",
+      headers: AUTH_HEADERS,
+      body: JSON.stringify({ q: QUERY }),
+    });
+    await assertError(await handler(request), 503, { code: "AUTH_UNAVAILABLE" });
+    assert.equal(request.bodyUsed, false);
+    assert.equal(tokenCalls.length, 0);
+    assert.equal(searchCalls.length, 0);
+    assert.deepEqual(logs, ["spotify-search auth verification unavailable"]);
+  }
+});
+
+test("usa la clave anon incorporada cuando falta la publishable", async () => {
+  const { search, authCalls } = setup({
+    env: { SUPABASE_PUBLISHABLE_KEYS: undefined, SUPABASE_ANON_KEY: "anon-de-prueba" },
+  });
+  assert.equal((await search()).status, 200);
+  assert.equal(new Headers(authCalls[0]!.init.headers).get("apikey"), "anon-de-prueba");
 });
 
 test("registra un error inesperado sin sus datos", async () => {
@@ -161,7 +310,7 @@ test("registra un error inesperado sin sus datos", async () => {
     log: (message) => logs.push(message),
   });
   const response = await handler(
-    new Request("https://ejemplo.test", { method: "POST" }),
+    new Request("https://ejemplo.test", { method: "POST", headers: AUTH_HEADERS }),
   );
   await assertError(response, 500, { code: "INTERNAL_ERROR" });
   assert.deepEqual(logs, ["spotify-search unexpected error"]);
@@ -172,7 +321,7 @@ test("rechaza por Content-Length sin leer el cuerpo", async () => {
   for (const length of ["4097", "inválido"]) {
     const request = new Request("https://ejemplo.test", {
       method: "POST",
-      headers: { apikey: API_KEY },
+      headers: AUTH_HEADERS,
       body: JSON.stringify({ q: QUERY }),
     });
     const get = request.headers.get.bind(request.headers);
@@ -199,7 +348,7 @@ test("deja de leer un cuerpo sin cabecera al superar 4 KB", async () => {
   });
   const init = {
     method: "POST",
-    headers: { apikey: API_KEY },
+    headers: AUTH_HEADERS,
     body,
     duplex: "half",
   };
@@ -217,7 +366,7 @@ test("acepta 4 KB exactos y rechaza un byte más", async () => {
     const response = await handler(
       new Request("https://ejemplo.test", {
         method: "POST",
-        headers: { apikey: API_KEY },
+        headers: AUTH_HEADERS,
         body: json.padEnd(size),
       }),
     );
@@ -231,7 +380,7 @@ test("valida la consulta", async () => {
     const response = q === undefined ? await handler(
       new Request("https://ejemplo.test", {
         method: "POST",
-        headers: { apikey: API_KEY },
+        headers: AUTH_HEADERS,
         body: "no es json",
       }),
     ) : await search(q);

@@ -17,7 +17,7 @@
 - [x] Provider `authSessionProvider` (`Session?`, con valor inmediato al abrir la app).
 - [x] `LoginScreen`: botón "Continuar con Google" (según las guías de branding de Google), estados de carga y error, y aviso informativo de que para escuchar hace falta Spotify Premium. Sustituye al aviso de YouTube Music Premium de la spec §12.9.
 - [x] Guard en go_router: sin sesión → `/login`; con sesión y en `/login` → `/`. Se preserva la ruta pendiente (ej. `/j/ABC123`) para volver a ella después del login.
-- [ ] Exigir la sesión del usuario en [`spotify-search`](01-modelo-datos-supabase.md#edge-function-spotify-search) y retirar la validación temporal de `apikey`.
+- [ ] Exigir la sesión del usuario en [`spotify-search`](01-modelo-datos-supabase.md#edge-function-spotify-search) y retirar la validación temporal de `apikey`. Implementado y probado localmente. Pendientes la publicación y la prueba en el proyecto alojado.
 - [x] Logout desde el Inicio.
 - [x] Tests: repositorio con mocks; redirect del router con y sin sesión.
 - [x] Configurar Google y Supabase con credenciales reales y probar en el teléfono. "Skip nonce check" queda desactivado.
@@ -26,6 +26,7 @@
 - Nonce: Google recibe el SHA-256 y Supabase el valor original. `google_sign_in` 7 solo acepta el nonce en `initialize`, que su contrato permite llamar una única vez, así que hay un nonce por proceso y no uno por intento. Supabase compara el hash, pero no guarda los nonces ni los tokens usados: un ID token robado junto con su nonce puede reutilizarse hasta que caduque, aunque se cierre la app y aunque hubiera un nonce por intento. Solo se repite `initialize` si la llamada anterior falló.
 - Errores de Google en Android: el plugin no distingue la falta de red (llega como error desconocido) y algunos errores de configuración, como una huella SHA-1 incorrecta, llegan como cancelación. El mensaje general pide revisar la conexión; el de "Sin conexión" aparece cuando falla la llamada a Supabase.
 - En debug, si `GOOGLE_WEB_CLIENT_ID` falta o es el valor de ejemplo, el guard no actúa. Con el guard activo, `/dev` da acceso a las pruebas sin sesión. En release el guard siempre actúa y `/dev` no existe.
+- Antes de invocar `spotify-search`, la app pide al SDK renovar la sesión si hace falta. Así puede distinguir un fallo temporal de una sesión caducada. Si la función responde `401` con una sesión local, la app pide cerrar sesión y volver a entrar.
 - Limitación conocida: si la sesión caduca en una pantalla abierta con `push`, esa ruta se pierde y tras el login se vuelve al inicio.
 - Logo: `assets/images/google_g.png` es `g-logo.png` (200×204) sin modificar, publicado en la [guía de marca de Google](https://developers.google.com/identity/branding-guidelines) y descargado el 2026-12-30 de `https://developers.google.com/static/identity/images/g-logo.png`.
 

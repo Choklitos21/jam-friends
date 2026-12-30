@@ -197,7 +197,8 @@ La lógica compartida con `leave_jam` vive en una función interna `_remove_memb
 Implementada en [F0.7](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android) y desplegada en el proyecto cloud el 2026-12-29. Ese mismo día se probó desde la app en un teléfono Android.
 
 - `POST /functions/v1/spotify-search` con body `{ "q": "..." }`. La función recorta `q`, colapsa los espacios y exige entre 2 y 100 caracteres. El cuerpo admite hasta 4 KB.
-- **Acceso temporal hasta [F1.1](11-etapa-1-cuenta-y-jam.md):** `verify_jwt = false` solo en esta función, porque la app aún no tiene sesión y la clave publishable no es un JWT. La función compara la cabecera `apikey` con los valores del objeto JSON `SUPABASE_PUBLISHABLE_KEYS`. Esa clave viaja en la app, así que no identifica a un usuario ni impide el abuso de la cuota. El usuario aceptó ese riesgo de forma temporal, hasta que F1.1 exija la sesión ([R17](90-riesgos-y-decisiones-abiertas.md#riesgos)). [Variables de las funciones](https://supabase.com/docs/guides/functions/secrets)
+- **Acceso con sesión (F1.1, publicación y prueba real pendientes).** Antes de leer el cuerpo, la función exige un JWT de usuario en `Authorization: Bearer` y consulta `GET /auth/v1/user` en el propio proyecto con un límite de 5 s. Auth verifica la firma con claves asimétricas o con el secreto heredado. La función exige el emisor del proyecto, audiencia y rol `authenticated`, vigencia y sesión de un usuario que no sea anónimo. Se mantiene `verify_jwt = false` para aplicar este contrato en la función con ambos tipos de firma. Para llamar a Auth usa la clave pública incorporada al runtime, con la clave anon heredada como alternativa. [Verificación de JWT](https://supabase.com/docs/guides/auth/jwts) · [Variables de las funciones](https://supabase.com/docs/guides/functions/secrets)
+  El emisor esperado es `SUPABASE_URL` seguido de `/auth/v1`. Con `supabase functions serve`, la variable apunta al gateway interno y el emisor de las sesiones locales es distinto. La función rechaza esas sesiones. Las pruebas Node simulan Auth y la comprobación con sesiones reales queda para el proyecto alojado. [Entorno de desarrollo de Edge Functions](https://supabase.com/docs/guides/functions/development-environment)
 - `SPOTIFY_CLIENT_ID` y `SPOTIFY_CLIENT_SECRET` viven en los secrets de Supabase. El token de Client Credentials se guarda solo en la memoria de cada instancia, hasta un minuto antes de caducar, y las peticiones simultáneas comparten su solicitud. Ante un `401` de la búsqueda se renueva una sola vez.
 - Llama a `GET /v1/search` con `type=track`, `limit=10` y `market=CO`. Cada llamada a Spotify vence a los 5 s.
 - **Sin caché:** los resultados no se guardan en `search_cache` ni en otra tabla, porque las condiciones de Spotify restringen almacenar su contenido. [Condiciones para desarrolladores](https://developer.spotify.com/terms)
@@ -206,15 +207,16 @@ Implementada en [F0.7](10-etapa-0-setup-y-poc.md#f07--poc-de-spotify-en-android)
 | Caso | Respuesta |
 |---|---|
 | Consulta inválida o cuerpo de más de 4 KB | `400 BAD_QUERY` |
-| `apikey` ausente o incorrecta | `401 UNAUTHORIZED` |
-| Clave que Supabase no reconoce | `401` con cuerpo `{message, hint}`, distinto de este contrato. Parece responder el gateway antes de llegar a la función |
+| Sesión ausente, inválida, caducada o anónima | `401 UNAUTHORIZED` |
+| Auth indisponible, sin configuración, sin respuesta a tiempo o con HTTP `401` o `404` | `503 AUTH_UNAVAILABLE` |
+| Clave de API que el gateway de Supabase no reconoce | `401` con cuerpo `{message, hint}`, emitido por el gateway antes de llegar a la función |
 | Otro método | `405 METHOD_NOT_ALLOWED` |
 | `429` de Spotify con `reason: QUOTA_EXCEEDED` | `503 QUOTA_EXCEEDED` |
 | Otro `429` de Spotify | `429 RATE_LIMITED` |
-| Faltan los secrets, `SUPABASE_PUBLISHABLE_KEYS` falta o es inválida, o hay un fallo interno | `500 INTERNAL_ERROR` |
+| Faltan los secrets de Spotify o hay un fallo interno | `500 INTERNAL_ERROR` |
 | Otro fallo de Spotify, vencimiento, respuesta inválida o con todos sus elementos descartados | `502 UPSTREAM_ERROR` |
 
-Los errores tienen la forma `{code}`. Si Spotify informa `Retry-After` en segundos, los dos casos de `429` lo incluyen en la cabecera y como `retryAfter` en el cuerpo, porque `functions_client` no expone las cabeceras a la app. La función no reintenta un `429`. Las respuestas y los registros excluyen secretos, tokens, la consulta y el cuerpo de error de Spotify. [Límites de Spotify](https://developer.spotify.com/documentation/web-api/concepts/rate-limits)
+Los errores tienen la forma `{code}`. Si Spotify informa `Retry-After` en segundos, los dos casos de `429` lo incluyen en la cabecera y como `retryAfter` en el cuerpo, porque `functions_client` no expone las cabeceras a la app. La función no reintenta un `429`. Las respuestas y los registros excluyen secretos, tokens, correo e ID del usuario, la consulta y el cuerpo de error de Spotify. [Límites de Spotify](https://developer.spotify.com/documentation/web-api/concepts/rate-limits)
 
 Pruebas: `node --test supabase/functions/spotify-search/handler.test.ts`, con un Node que ejecute TypeScript.
 

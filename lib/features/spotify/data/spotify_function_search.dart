@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:spotify_sdk/spotify_sdk.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,10 +14,20 @@ class SpotifyFunctionSearch implements SpotifySearch {
 
   @override
   Future<List<SpotifyDemoTrack>> search(String query) async {
+    final session = _client.auth.currentSession;
+    if (session == null ||
+        (session.isExpired && session.refreshToken == null)) {
+      throw const SpotifySearchSessionRequired();
+    }
     try {
+      final elapsed = Stopwatch()..start();
+      final current = await _client.auth.getSession().timeout(_timeout);
+      if (current == null) throw const SpotifySearchSessionRequired();
+      final remaining = _timeout - elapsed.elapsed;
+      if (remaining <= Duration.zero) throw TimeoutException('spotify-search');
       final response = await _client.functions
           .invoke('spotify-search', body: {'q': query})
-          .timeout(_timeout);
+          .timeout(remaining);
       return parseSpotifySearch(response.data);
     } on FunctionException catch (error) {
       final details = error.details;
@@ -32,6 +44,10 @@ class SpotifyFunctionSearch implements SpotifySearch {
         throw SpotifyRateLimitException('', retryAfter: retryAfter);
       }
       rethrow;
+    } on AuthRetryableFetchException {
+      rethrow;
+    } on AuthException {
+      throw const SpotifySearchSessionRequired();
     }
   }
 }

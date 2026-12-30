@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:spotify_sdk/spotify_sdk.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show FunctionsHttpException;
 import 'package:yt_jam/app.dart';
 import 'package:yt_jam/core/router/app_router.dart';
 import 'package:yt_jam/core/supabase/backend_health.dart';
@@ -79,6 +81,36 @@ void main() {
     expect(find.text('Conectar'), findsNothing);
     expect(Routes.devSpotify, '/dev/spotify');
   });
+
+  for (final (error, message) in const [
+    (
+      SpotifySearchSessionRequired(),
+      'Inicia sesión en Music Jam para buscar en Spotify.',
+    ),
+    (
+      FunctionsHttpException(status: 401, details: {'code': 'UNAUTHORIZED'}),
+      'Tu sesión ya no es válida. Cierra sesión y vuelve a entrar.',
+    ),
+  ]) {
+    testWidgets('Buscar muestra el aviso de sesión: ${error.runtimeType}', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1000, 1600);
+      addTearDown(tester.view.reset);
+      when(() => search.search('café')).thenThrow(error);
+      await tester.pumpWidget(screen());
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Canción o artista'),
+        'café',
+      );
+      await _tap(tester, 'Buscar');
+      expect(find.text(message), findsOneWidget);
+      expect(find.byType(SpotifyScreen), findsOneWidget);
+      expect(platform.authorization, isEmpty);
+    });
+  }
 
   testWidgets(
     'reabre con marca y conecta una vez por apertura sin pedir token',

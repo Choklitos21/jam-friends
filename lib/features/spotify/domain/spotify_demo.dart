@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:spotify_sdk/spotify_sdk.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show FunctionException, FunctionsFetchException;
+    show
+        AuthRetryableFetchException,
+        FunctionException,
+        FunctionsFetchException;
 
 class SpotifyDemoTrack {
   const SpotifyDemoTrack({
@@ -31,6 +34,10 @@ Uri? spotifyContentLink(String? uri) {
   return match == null
       ? null
       : Uri.https('open.spotify.com', '/${match[1]}/${match[2]}');
+}
+
+class SpotifySearchSessionRequired implements Exception {
+  const SpotifySearchSessionRequired();
 }
 
 abstract interface class SpotifySearch {
@@ -123,6 +130,13 @@ String spotifyErrorMessage(Object error) {
       'Se agotó la cuota de búsquedas de Spotify.',
     SpotifyRateLimitException() => 'Demasiadas búsquedas seguidas.',
     SpotifyUserCancelledException() => 'Autorización de Spotify cancelada.',
+    SpotifySearchSessionRequired() =>
+      'Inicia sesión en Music Jam para buscar en Spotify.',
+    FunctionException(status: 401) =>
+      'Tu sesión ya no es válida. Cierra sesión y vuelve a entrar.',
+    AuthRetryableFetchException() ||
+    FunctionException(status: 503, details: {'code': 'AUTH_UNAVAILABLE'}) =>
+      'No se pudo verificar tu sesión. Inténtalo de nuevo en unos instantes.',
     FunctionsFetchException() ||
     TimeoutException() => 'No se pudo conectar. Revisa la conexión.',
     FunctionException() || FormatException() =>
