@@ -7,12 +7,10 @@ class GoogleSignInButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.loading = false,
-    this.logo,
   });
 
   final VoidCallback? onPressed;
   final bool loading;
-  final Widget? logo;
 
   static const _fill = Color(0xFFFFFFFF);
   static const _stroke = Color(0xFF747775);
@@ -46,7 +44,12 @@ class GoogleSignInButton extends StatelessWidget {
                     ),
                   )
                 : available
-                ? logo
+                ? Image.asset(
+                    'assets/images/google_g.png',
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    excludeFromSemantics: true,
+                  )
                 : null,
           ),
           const SizedBox(width: 10),

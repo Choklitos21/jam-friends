@@ -1,8 +1,13 @@
+import 'package:flutter/foundation.dart';
+
 /// Compile-time configuration injected with
 /// `flutter run --dart-define-from-file=env/dev.json`.
 ///
 /// See `env/example.json` for the expected keys.
 abstract final class Env {
+  static const _exampleGoogleWebClientId =
+      '000000000000-example.apps.googleusercontent.com';
+
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
@@ -20,6 +25,12 @@ abstract final class Env {
     'INVITE_BASE_URL': inviteBaseUrl,
   };
 
+  static bool get hasGoogleWebClientId =>
+      isUsableGoogleWebClientId(googleWebClientId);
+
+  static bool isUsableGoogleWebClientId(String value) =>
+      value.isNotEmpty && value != _exampleGoogleWebClientId;
+
   /// Keys that were not provided at build time.
   static List<String> get missingKeys => [
     for (final entry in _all.entries)
@@ -27,9 +38,13 @@ abstract final class Env {
   ];
 
   /// Throws a [StateError] listing every missing key, so a misconfigured
-  /// build fails at startup instead of deep inside a feature.
+  /// build fails at startup instead of deep inside a feature. Debug builds may
+  /// omit `GOOGLE_WEB_CLIENT_ID`, which leaves sign-in unavailable.
   static void ensureConfigured() {
-    final missing = missingKeys;
+    final missing = [
+      for (final key in missingKeys)
+        if (!kDebugMode || key != 'GOOGLE_WEB_CLIENT_ID') key,
+    ];
     if (missing.isNotEmpty) {
       throw StateError(
         'Missing configuration: ${missing.join(', ')}. '

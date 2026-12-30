@@ -14,14 +14,14 @@ class LoginScreen extends StatefulWidget {
     this.loading = false,
     this.errorMessage,
     this.onExit,
-    this.googleLogo,
+    this.exitTooltip = 'Volver al inicio',
   });
 
   final VoidCallback? onContinue;
   final bool loading;
   final String? errorMessage;
   final VoidCallback? onExit;
-  final Widget? googleLogo;
+  final String exitTooltip;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -204,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen>
             ? null
             : IconButton(
                 onPressed: widget.onExit,
-                tooltip: 'Volver al inicio',
+                tooltip: widget.exitTooltip,
                 icon: const Icon(Icons.keyboard_arrow_down),
               ),
       ),
@@ -292,7 +292,6 @@ class _LoginScreenState extends State<LoginScreen>
           GoogleSignInButton(
             onPressed: widget.onContinue == null ? null : _continue,
             loading: widget.loading,
-            logo: widget.googleLogo,
           ),
           const SizedBox(height: JamSpace.sm),
           Text(

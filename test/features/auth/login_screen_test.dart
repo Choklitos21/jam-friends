@@ -353,6 +353,35 @@ void main() {
     expect(tester.getSize(find.text('La misma canción, a la vez')).height, 32);
   });
 
+  testWidgets('la G de Google solo aparece en el botón disponible', (
+    tester,
+  ) async {
+    final logo = find.descendant(
+      of: find.byType(FilledButton),
+      matching: find.byType(Image),
+    );
+    await pump(tester, LoginScreen(onContinue: () {}));
+    await tester.runAsync(
+      () =>
+          precacheImage(tester.widget<Image>(logo).image, tester.element(logo)),
+    );
+    await tester.pump();
+    expect(tester.getSize(logo), const Size.square(20));
+    final button = tester.getRect(find.byType(FilledButton));
+    expect(tester.getRect(logo).left - button.left, 12);
+    final raw = tester.widget<RawImage>(
+      find.descendant(of: logo, matching: find.byType(RawImage)),
+    );
+    expect((raw.image!.width, raw.image!.height), (200, 204));
+    expect(raw.fit, BoxFit.contain);
+    expect(raw.color, isNull);
+
+    await pump(tester, LoginScreen(loading: true, onContinue: () {}));
+    expect(logo, findsNothing);
+    await pump(tester, const LoginScreen());
+    expect(logo, findsNothing);
+  });
+
   testWidgets('/login abre la pantalla y permite volver al inicio en debug', (
     tester,
   ) async {
